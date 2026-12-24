@@ -1,468 +1,61 @@
-import { isLiquidatedStatus } from './labels'
+import { compareRequisites, explainDiff, severityForDiff } from './compare'
+import { CURRENT_MONTH, isLiquidatedStatus } from './labels'
+import { mappingIssues, parseSpreadsheet, previewSpreadsheet } from './parseTable'
+import {
+  currentUser,
+  delay,
+  innIsValid,
+  readStore,
+  requireAdmin,
+  resetDemoData as resetStore,
+  visibleContracts,
+  visibleCounterparties,
+  visibleCounterpartyIds,
+  writeStore,
+} from './store'
+import type { Store } from './seed'
 import type {
-  ChangeEvent,
+  AnalyticsData,
+  AppNotification,
   ChangeFilters,
-  Contract,
+  ChangeRow,
+  CheckRecord,
+  ColumnMapping,
+  ContractQuery,
+  ContractRow,
   Counterparty,
+  DashboardData,
   LiquidatedRow,
+  PagedResult,
+  Role,
+  SearchHit,
+  Severity,
   Summary,
   SyncJob,
+  SystemError,
+  TaskItem,
   UploadBatch,
+  UploadPreview,
   UploadResult,
   UploadRowError,
   User,
 } from './types'
 
-const STORE_KEY = 'kontragent-monitor-store'
-
-interface Store {
-  users: User[]
-  passwords: Record<string, string>
-  counterparties: Counterparty[]
-  contracts: Contract[]
-  changes: ChangeEvent[]
-  uploads: UploadBatch[]
-  jobs: SyncJob[]
-}
-
-const seedUsers: User[] = [
-  {
-    id: 'u-ivanov',
-    fullName: 'Иванов Иван',
-    email: 'ivanov@demo.local',
-    role: 'employee',
-  },
-  {
-    id: 'u-petrova',
-    fullName: 'Петрова Анна',
-    email: 'petrova@demo.local',
-    role: 'employee',
-  },
-  {
-    id: 'u-admin',
-    fullName: 'Сидоров Пётр',
-    email: 'admin@demo.local',
-    role: 'admin',
-  },
-]
-
-function createSeedStore(): Store {
-  const counterparties: Counterparty[] = [
-    {
-      id: 'cp-1',
-      inn: '7707083893',
-      ogrn: '1027700132195',
-      kpp: '773601001',
-      name: 'ПАО Сбербанк',
-      legalAddress: 'г. Москва, ул. Вавилова, д. 19',
-      director: 'Греф Г. О.',
-      status: 'Действующее',
-      statusDate: '2024-01-15',
-      lastSyncAt: '2026-12-22T08:10:00',
-      syncStatus: 'changed',
-      llmHint: null,
-    },
-    {
-      id: 'cp-2',
-      inn: '7736050003',
-      ogrn: '1027700070518',
-      kpp: '997250001',
-      name: 'ПАО Газпром',
-      legalAddress: 'г. Санкт-Петербург, пр. Лахтинский, д. 2',
-      director: 'Миллер А. Б.',
-      status: 'Действующее',
-      statusDate: '2023-06-01',
-      lastSyncAt: '2026-12-22T08:10:00',
-      syncStatus: 'ok',
-      llmHint: null,
-    },
-    {
-      id: 'cp-3',
-      inn: '7702070139',
-      ogrn: '1027739609391',
-      kpp: '770201001',
-      name: 'Банк ВТБ (ПАО)',
-      legalAddress: 'г. Санкт-Петербург, ул. Большая Морская, д. 29',
-      director: 'Костин А. Л.',
-      status: 'Действующее',
-      statusDate: '2022-11-20',
-      lastSyncAt: '2026-12-22T08:10:00',
-      syncStatus: 'changed',
-      llmHint: null,
-    },
-    {
-      id: 'cp-4',
-      inn: '7708503727',
-      ogrn: '1047796116220',
-      kpp: '770801001',
-      name: 'ООО Ромашка-Трейд',
-      legalAddress: 'г. Москва, ул. Лесная, д. 5',
-      director: 'Смирнов И. П.',
-      status: 'Ликвидировано',
-      statusDate: '2026-12-12',
-      lastSyncAt: '2026-12-22T08:10:00',
-      syncStatus: 'liquidated',
-      llmHint:
-        'Проверьте незакрытые оплаты, акты и необходимость эскалации юристу.',
-    },
-    {
-      id: 'cp-5',
-      inn: '7710140679',
-      ogrn: '1027739642281',
-      kpp: '771001001',
-      name: 'АО Северсталь-Дистрибуция',
-      legalAddress: 'г. Москва, ул. Тверская, д. 7',
-      director: 'Кузнецов Д. А.',
-      status: 'Действующее',
-      statusDate: '2021-03-11',
-      lastSyncAt: '2026-12-22T08:11:00',
-      syncStatus: 'ok',
-      llmHint: null,
-    },
-    {
-      id: 'cp-6',
-      inn: '5024088380',
-      ogrn: '1095024000123',
-      kpp: '502401001',
-      name: 'ООО Вектор-Поставка',
-      legalAddress: 'г. Красногорск, ул. Заводская, д. 3',
-      director: 'Орлова М. С.',
-      status: 'Действующее',
-      statusDate: '2020-08-19',
-      lastSyncAt: null,
-      syncStatus: 'error',
-      llmHint: null,
-    },
-    {
-      id: 'cp-7',
-      inn: '7801234567',
-      ogrn: '1027800000001',
-      kpp: '780101001',
-      name: 'ООО Нева-Сервис',
-      legalAddress: 'г. Санкт-Петербург, Невский пр., д. 10',
-      director: 'Белов К. Н.',
-      status: 'Действующее',
-      statusDate: '2019-04-02',
-      lastSyncAt: '2026-12-22T08:11:00',
-      syncStatus: 'ok',
-      llmHint: null,
-    },
-    {
-      id: 'cp-8',
-      inn: '5401122334',
-      ogrn: '1025400000002',
-      kpp: '540101001',
-      name: 'ООО Сибирь-Логистик',
-      legalAddress: 'г. Новосибирск, ул. Ленина, д. 12',
-      director: 'Павлов Е. В.',
-      status: 'Действующее',
-      statusDate: '2018-09-09',
-      lastSyncAt: '2026-12-22T08:11:00',
-      syncStatus: 'ok',
-      llmHint: null,
-    },
-    {
-      id: 'cp-9',
-      inn: '1653001805',
-      ogrn: '1021600000003',
-      kpp: '165301001',
-      name: 'ООО Казань-Снаб',
-      legalAddress: 'г. Казань, ул. Баумана, д. 8',
-      director: 'Хасанов Р. И.',
-      status: 'Действующее',
-      statusDate: '2017-02-14',
-      lastSyncAt: '2026-12-22T08:11:00',
-      syncStatus: 'ok',
-      llmHint: null,
-    },
-    {
-      id: 'cp-10',
-      inn: '2309085638',
-      ogrn: '1022300000004',
-      kpp: '230901001',
-      name: 'ООО Кубань-Агро',
-      legalAddress: 'г. Краснодар, ул. Красная, д. 21',
-      director: 'Морозов С. П.',
-      status: 'Действующее',
-      statusDate: '2016-07-07',
-      lastSyncAt: '2026-12-22T08:11:00',
-      syncStatus: 'ok',
-      llmHint: null,
-    },
-    {
-      id: 'cp-11',
-      inn: '6312345678',
-      ogrn: '1026300000005',
-      kpp: '631201001',
-      name: 'ООО Волга-Металл',
-      legalAddress: 'г. Самара, ул. Молодогвардейская, д. 4',
-      director: 'Егоров А. А.',
-      status: 'Действующее',
-      statusDate: '2015-12-01',
-      lastSyncAt: '2026-12-22T08:11:00',
-      syncStatus: 'ok',
-      llmHint: null,
-    },
-    {
-      id: 'cp-12',
-      inn: '3664069397',
-      ogrn: '1023600000006',
-      kpp: '366401001',
-      name: 'ООО Дон-Ресурс',
-      legalAddress: 'г. Воронеж, пр. Революции, д. 15',
-      director: 'Фёдоров Н. Н.',
-      status: 'Действующее',
-      statusDate: '2014-05-23',
-      lastSyncAt: '2026-12-22T08:11:00',
-      syncStatus: 'ok',
-      llmHint: null,
-    },
-  ]
-
-  const contracts: Contract[] = [
-    { id: 'c-1', number: 'Д-1001', counterpartyId: 'cp-1', ownerUserId: 'u-ivanov', uploadedAt: '2026-12-01' },
-    { id: 'c-2', number: 'Д-1002', counterpartyId: 'cp-2', ownerUserId: 'u-ivanov', uploadedAt: '2026-12-01' },
-    { id: 'c-3', number: 'Д-1003', counterpartyId: 'cp-3', ownerUserId: 'u-ivanov', uploadedAt: '2026-12-01' },
-    { id: 'c-4', number: 'Д-1004', counterpartyId: 'cp-4', ownerUserId: 'u-ivanov', uploadedAt: '2026-12-01' },
-    { id: 'c-5', number: 'Д-1005', counterpartyId: 'cp-5', ownerUserId: 'u-ivanov', uploadedAt: '2026-12-01' },
-    { id: 'c-6', number: 'Д-1006', counterpartyId: 'cp-6', ownerUserId: 'u-ivanov', uploadedAt: '2026-12-01' },
-    { id: 'c-7', number: 'Д-1007', counterpartyId: 'cp-7', ownerUserId: 'u-petrova', uploadedAt: '2026-12-01' },
-    { id: 'c-8', number: 'Д-1008', counterpartyId: 'cp-8', ownerUserId: 'u-petrova', uploadedAt: '2026-12-01' },
-    { id: 'c-9', number: 'Д-1009', counterpartyId: 'cp-9', ownerUserId: 'u-petrova', uploadedAt: '2026-12-01' },
-    { id: 'c-10', number: 'Д-1010', counterpartyId: 'cp-10', ownerUserId: 'u-admin', uploadedAt: '2026-12-01' },
-    { id: 'c-11', number: 'Д-1011', counterpartyId: 'cp-11', ownerUserId: 'u-ivanov', uploadedAt: '2026-12-01' },
-    { id: 'c-12', number: 'Д-1012', counterpartyId: 'cp-12', ownerUserId: 'u-petrova', uploadedAt: '2026-12-01' },
-  ]
-
-  const changes: ChangeEvent[] = [
-    {
-      id: 'ch-1',
-      contractId: 'c-1',
-      counterpartyId: 'cp-1',
-      field: 'director',
-      fieldLabel: 'руководитель',
-      oldValue: 'Греф Г. О.',
-      newValue: 'Греф Герман Оскарович',
-      severity: 'high',
-      detectedAt: '2026-12-21T09:15:00',
-      llmText: 'Уточнено ФИО руководителя: было «Греф Г. О.», стало «Греф Герман Оскарович».',
-      llmHint: null,
-      acknowledged: false,
-    },
-    {
-      id: 'ch-2',
-      contractId: 'c-3',
-      counterpartyId: 'cp-3',
-      field: 'legal_address',
-      fieldLabel: 'юридический адрес',
-      oldValue: 'г. Москва, ул. Пятницкая, д. 1',
-      newValue: 'г. Санкт-Петербург, ул. Большая Морская, д. 29',
-      severity: 'high',
-      detectedAt: '2026-12-20T14:40:00',
-      llmText: 'Юридический адрес контрагента сменился с московского на санкт-петербургский.',
-      llmHint: null,
-      acknowledged: false,
-    },
-    {
-      id: 'ch-3',
-      contractId: 'c-4',
-      counterpartyId: 'cp-4',
-      field: 'status',
-      fieldLabel: 'статус',
-      oldValue: 'Действующее',
-      newValue: 'Ликвидировано',
-      severity: 'critical',
-      detectedAt: '2026-12-12T11:05:00',
-      llmText: 'Контрагент ООО Ромашка-Трейд ликвидирован 12.12.2026.',
-      llmHint:
-        'Остановите новые оплаты, сверьте акты и передайте договор юристу.',
-      acknowledged: false,
-    },
-    {
-      id: 'ch-4',
-      contractId: 'c-2',
-      counterpartyId: 'cp-2',
-      field: 'name',
-      fieldLabel: 'наименование',
-      oldValue: 'ПАО "Газпром"',
-      newValue: 'ПАО Газпром',
-      severity: 'low',
-      detectedAt: '2026-12-18T16:00:00',
-      llmText: 'Изменилось только написание наименования, реквизиты те же.',
-      llmHint: null,
-      acknowledged: true,
-    },
-    {
-      id: 'ch-5',
-      contractId: 'c-7',
-      counterpartyId: 'cp-7',
-      field: 'kpp',
-      fieldLabel: 'КПП',
-      oldValue: '780101000',
-      newValue: '780101001',
-      severity: 'low',
-      detectedAt: '2026-12-19T10:00:00',
-      llmText: 'У контрагента Петровой изменился КПП.',
-      llmHint: null,
-      acknowledged: false,
-    },
-  ]
-
-  return {
-    users: seedUsers,
-    passwords: {
-      'ivanov@demo.local': 'demo',
-      'petrova@demo.local': 'demo',
-      'admin@demo.local': 'demo',
-    },
-    counterparties,
-    contracts,
-    changes,
-    uploads: [
-      {
-        id: 'up-1',
-        filename: 'dogovory-dekabr.csv',
-        uploadedBy: 'u-admin',
-        uploadedAt: '2026-12-01T10:00:00',
-        rowsOk: 12,
-        rowsError: 0,
-      },
-    ],
-    jobs: [
-      {
-        id: 'job-1',
-        startedAt: '2026-12-22T08:10:00',
-        finishedAt: '2026-12-22T08:12:00',
-        status: 'done',
-        checked: 12,
-        changed: 4,
-        failed: 1,
-      },
-    ],
-  }
-}
-
-function readStore(): Store {
-  const raw = localStorage.getItem(STORE_KEY)
-  if (!raw) {
-    const seed = createSeedStore()
-    localStorage.setItem(STORE_KEY, JSON.stringify(seed))
-    return seed
-  }
-  return JSON.parse(raw) as Store
-}
-
-function writeStore(store: Store) {
-  localStorage.setItem(STORE_KEY, JSON.stringify(store))
-}
-
-function delay(ms = 280) {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms)
+function contractRows(store: Store, user: User): ContractRow[] {
+  return visibleContracts(store, user).map((contract) => {
+    const counterparty = store.counterparties.find((item) => item.id === contract.counterpartyId)
+    const owner = store.users.find((item) => item.id === contract.ownerUserId)
+    if (!counterparty || !owner) {
+      throw new Error('Повреждённые демо-данные')
+    }
+    return { ...contract, counterparty, ownerName: owner.fullName }
   })
 }
 
-function currentUser(): User {
-  const raw = localStorage.getItem('kontragent-monitor-user')
-  if (!raw) {
-    throw new Error('Нужна авторизация')
-  }
-  return JSON.parse(raw) as User
-}
-
-function visibleContracts(store: Store, user: User): Contract[] {
-  if (user.role === 'admin') return store.contracts
-  return store.contracts.filter((contract) => contract.ownerUserId === user.id)
-}
-
-function visibleChanges(store: Store, user: User): ChangeEvent[] {
+function changeRows(store: Store, user: User): ChangeRow[] {
   const contractIds = new Set(visibleContracts(store, user).map((item) => item.id))
-  return store.changes.filter((event) => contractIds.has(event.contractId))
-}
-
-function innIsValid(inn: string): boolean {
-  return /^\d{10}$/.test(inn) || /^\d{12}$/.test(inn)
-}
-
-function parseCsv(text: string): string[][] {
-  return text
-    .replace(/^\uFEFF/, '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => line.split(',').map((cell) => cell.trim()))
-}
-
-export async function login(email: string, password: string): Promise<User> {
-  await delay()
-  const store = readStore()
-  const user = store.users.find((item) => item.email === email.trim().toLowerCase())
-  if (!user || store.passwords[user.email] !== password) {
-    throw new Error('Неверный логин или пароль')
-  }
-  return user
-}
-
-export async function getContracts(query = ''): Promise<
-  Array<Contract & { counterparty: Counterparty; ownerName: string }>
-> {
-  await delay()
-  const store = readStore()
-  const user = currentUser()
-  const needle = query.trim().toLowerCase()
-
-  return visibleContracts(store, user)
-    .map((contract) => {
-      const counterparty = store.counterparties.find((item) => item.id === contract.counterpartyId)
-      const owner = store.users.find((item) => item.id === contract.ownerUserId)
-      if (!counterparty || !owner) {
-        throw new Error('Повреждённые демо-данные')
-      }
-      return { ...contract, counterparty, ownerName: owner.fullName }
-    })
-    .filter((row) => {
-      if (!needle) return true
-      return [row.number, row.counterparty.inn, row.counterparty.name]
-        .join(' ')
-        .toLowerCase()
-        .includes(needle)
-    })
-}
-
-export async function getCounterparty(id: string): Promise<{
-  counterparty: Counterparty
-  contracts: Contract[]
-  history: ChangeEvent[]
-}> {
-  await delay()
-  const store = readStore()
-  const user = currentUser()
-  const contracts = visibleContracts(store, user).filter((item) => item.counterpartyId === id)
-  const counterparty = store.counterparties.find((item) => item.id === id)
-  if (!counterparty || contracts.length === 0) {
-    throw new Error('Карточка недоступна')
-  }
-  return {
-    counterparty,
-    contracts,
-    history: store.changes.filter((event) => event.counterpartyId === id),
-  }
-}
-
-export async function getChanges(filters: ChangeFilters): Promise<
-  Array<
-    ChangeEvent & {
-      contractNumber: string
-      counterpartyName: string
-      counterpartyInn: string
-    }
-  >
-> {
-  await delay()
-  const store = readStore()
-  const user = currentUser()
-
-  return visibleChanges(store, user)
+  return store.changes
+    .filter((event) => contractIds.has(event.contractId))
     .map((event) => {
       const contract = store.contracts.find((item) => item.id === event.contractId)
       const counterparty = store.counterparties.find((item) => item.id === event.counterpartyId)
@@ -472,36 +65,178 @@ export async function getChanges(filters: ChangeFilters): Promise<
       return {
         ...event,
         contractNumber: contract.number,
+        contractTitle: contract.title,
         counterpartyName: counterparty.name,
         counterpartyInn: counterparty.inn,
       }
     })
-    .filter((event) => {
-      if (filters.unreadOnly && event.acknowledged) return false
-      if (filters.severity !== 'all' && event.severity !== filters.severity) return false
-      if (filters.from && event.detectedAt.slice(0, 10) < filters.from) return false
-      if (filters.to && event.detectedAt.slice(0, 10) > filters.to) return false
-      return true
-    })
     .sort((a, b) => b.detectedAt.localeCompare(a.detectedAt))
+}
+
+function visibleNotifications(store: Store, user: User): AppNotification[] {
+  if (user.role === 'admin') return store.notifications
+  return store.notifications.filter((item) => item.userId === user.id)
+}
+
+function buildSummary(period: 'daily' | 'weekly', events: ChangeRow[], user: User): Summary {
+  const critical = events.filter((event) => event.severity === 'critical')
+  const unread = events.filter((event) => !event.acknowledged)
+  const horizon = period === 'daily' ? 'день' : 'неделю'
+  const top = critical[0] ?? unread[0] ?? events[0]
+  const focus = top
+    ? ` В первую очередь: ${top.counterpartyName}, ${top.fieldLabel}, договор ${top.contractNumber}.`
+    : ' Новых отклонений нет.'
+  return {
+    period,
+    generatedAt: new Date().toISOString(),
+    summaryText: `За ${horizon} по ${user.role === 'admin' ? 'всем договорам' : 'вашим договорам'}: событий ${events.length}, непрочитанных ${unread.length}, критичных ${critical.length}.${focus} Факт изменений определён сравнением реквизитов, текст сводки сформирован отдельно.`,
+    eventIds: events.map((event) => event.id),
+  }
+}
+
+export async function login(email: string, password: string): Promise<User> {
+  await delay()
+  const store = readStore()
+  const user = store.users.find((item) => item.email === email.trim().toLowerCase())
+  if (!user || !user.active || store.passwords[user.email] !== password) {
+    throw new Error('Неверный логин или пароль')
+  }
+  return user
+}
+
+export async function getContracts(
+  query: string | ContractQuery = '',
+): Promise<ContractRow[] | PagedResult<ContractRow>> {
+  await delay()
+  const store = readStore()
+  const user = currentUser()
+  const options: ContractQuery = typeof query === 'string' ? { query } : query
+  const needle = (options.query ?? '').trim().toLowerCase()
+  let rows = contractRows(store, user).filter((row) => {
+    if (needle) {
+      const hay = [row.number, row.title, row.counterparty.inn, row.counterparty.name, row.ownerName]
+        .join(' ')
+        .toLowerCase()
+      if (!hay.includes(needle)) return false
+    }
+    if (options.status && options.status !== 'all' && row.counterparty.syncStatus !== options.status) {
+      return false
+    }
+    if (
+      options.ownerUserId &&
+      options.ownerUserId !== 'all' &&
+      row.ownerUserId !== options.ownerUserId
+    ) {
+      return false
+    }
+    return true
+  })
+
+  const sortBy = options.sortBy ?? 'number'
+  const dir = options.sortDir === 'desc' ? -1 : 1
+  rows = [...rows].sort((a, b) => {
+    const pick = (row: ContractRow) => {
+      if (sortBy === 'name') return row.counterparty.name
+      if (sortBy === 'inn') return row.counterparty.inn
+      if (sortBy === 'status') return row.counterparty.syncStatus
+      if (sortBy === 'lastSyncAt') return row.counterparty.lastSyncAt ?? ''
+      if (sortBy === 'owner') return row.ownerName
+      return row.number
+    }
+    return pick(a).localeCompare(pick(b), 'ru') * dir
+  })
+
+  if (typeof query === 'string' && options.page == null) {
+    return rows
+  }
+
+  const pageSize = options.pageSize ?? 8
+  const page = Math.max(1, options.page ?? 1)
+  const start = (page - 1) * pageSize
+  return {
+    items: rows.slice(start, start + pageSize),
+    total: rows.length,
+    page,
+    pageSize,
+  }
+}
+
+export async function getUsersDirectory(): Promise<User[]> {
+  await delay(80)
+  currentUser()
+  return readStore().users.filter((item) => item.active)
+}
+
+export async function getCounterparty(id: string): Promise<{
+  counterparty: Counterparty
+  contracts: ContractRow[]
+  history: ChangeRow[]
+}> {
+  await delay()
+  const store = readStore()
+  const user = currentUser()
+  const contracts = contractRows(store, user).filter((item) => item.counterpartyId === id)
+  const counterparty = store.counterparties.find((item) => item.id === id)
+  if (!counterparty || contracts.length === 0) {
+    throw new Error('Карточка недоступна')
+  }
+  const allowedContracts = new Set(contracts.map((item) => item.id))
+  return {
+    counterparty,
+    contracts,
+    history: changeRows(store, user).filter(
+      (event) => event.counterpartyId === id && allowedContracts.has(event.contractId),
+    ),
+  }
+}
+
+export async function getChanges(filters: ChangeFilters): Promise<ChangeRow[]> {
+  await delay()
+  const store = readStore()
+  const user = currentUser()
+  return changeRows(store, user).filter((event) => {
+    if (filters.unreadOnly && event.acknowledged) return false
+    if (filters.severity !== 'all' && event.severity !== filters.severity) return false
+    if (filters.from && event.detectedAt.slice(0, 10) < filters.from) return false
+    if (filters.to && event.detectedAt.slice(0, 10) > filters.to) return false
+    return true
+  })
+}
+
+export async function getChange(id: string): Promise<ChangeRow> {
+  await delay(80)
+  const store = readStore()
+  const user = currentUser()
+  const event = changeRows(store, user).find((item) => item.id === id)
+  if (!event) throw new Error('Событие недоступно')
+  return event
 }
 
 export async function getUnreadCount(): Promise<number> {
   const store = readStore()
   const user = currentUser()
-  return visibleChanges(store, user).filter((event) => !event.acknowledged).length
+  return visibleNotifications(store, user).filter((event) => !event.read).length
+}
+
+export async function getUnackedCount(): Promise<number> {
+  const store = readStore()
+  const user = currentUser()
+  return changeRows(store, user).filter((event) => !event.acknowledged).length
 }
 
 export async function acknowledgeChange(id: string): Promise<void> {
-  await delay(180)
+  await delay(140)
   const store = readStore()
   const user = currentUser()
-  const allowed = new Set(visibleChanges(store, user).map((event) => event.id))
+  const allowed = new Set(changeRows(store, user).map((event) => event.id))
   if (!allowed.has(id)) {
     throw new Error('Событие недоступно')
   }
   store.changes = store.changes.map((event) =>
     event.id === id ? { ...event, acknowledged: true } : event,
+  )
+  store.notifications = store.notifications.map((item) =>
+    item.changeId === id ? { ...item, read: true } : item,
   )
   writeStore(store)
 }
@@ -522,9 +257,11 @@ export async function getLiquidated(month: string): Promise<LiquidatedRow[]> {
       company: counterparty.name,
       inn: counterparty.inn,
       contractNumber: contract.number,
+      counterpartyId: counterparty.id,
       ownerName: owner.fullName,
       status: counterparty.status,
       statusDate: counterparty.statusDate,
+      severity: 'critical',
     })
   }
 
@@ -535,73 +272,100 @@ export async function getSummary(period: 'daily' | 'weekly'): Promise<Summary> {
   await delay()
   const store = readStore()
   const user = currentUser()
-  const events = visibleChanges(store, user)
-  const critical = events.filter((event) => event.severity === 'critical')
-  const unread = events.filter((event) => !event.acknowledged)
+  return buildSummary(period, changeRows(store, user), user)
+}
 
-  const summaryText =
-    period === 'daily'
-      ? `За день по вашим договорам: событий ${events.length}, непрочитанных ${unread.length}, критичных ${critical.length}. Сначала проверьте ликвидацию ООО Ромашка-Трейд по договору Д-1004.`
-      : `За неделю зафиксированы смена адреса, уточнение руководителя и ликвидация. Критичное событие одно: статус ООО Ромашка-Трейд. Остальные изменения требуют сверки реквизитов в договорах.`
-
+export async function getDashboard(): Promise<DashboardData> {
+  await delay()
+  const store = readStore()
+  const user = currentUser()
+  const contracts = visibleContracts(store, user)
+  const counterparties = visibleCounterparties(store, user)
+  const events = changeRows(store, user)
+  const liquidated = counterparties.filter(
+    (item) => isLiquidatedStatus(item.status) && item.statusDate.startsWith(CURRENT_MONTH),
+  )
   return {
-    period,
-    generatedAt: new Date().toISOString(),
-    summaryText,
-    eventIds: events.map((event) => event.id),
+    contractsTotal: contracts.length,
+    counterpartiesTotal: counterparties.length,
+    changesTotal: events.length,
+    criticalTotal: events.filter((item) => item.severity === 'critical').length,
+    liquidatedThisMonth: liquidated.length,
+    unreadTotal: visibleNotifications(store, user).filter((item) => !item.read).length,
+    latestEvents: events.slice(0, 5),
+    tasks: store.tasks.filter((item) => item.userId === user.id && !item.done),
+    summary: buildSummary('daily', events, user),
   }
 }
 
-export async function uploadContracts(file: File): Promise<UploadResult> {
-  await delay(400)
+export async function getAnalytics(): Promise<AnalyticsData> {
+  await delay()
   const store = readStore()
   const user = currentUser()
-  const filename = file.name
-  const lower = filename.toLowerCase()
-
-  if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-    return {
-      filename,
-      rowsOk: 0,
-      rowsError: 1,
-      errors: [
-        {
-          row: 0,
-          message:
-            'В демо-режиме разбирается CSV. Сохраните Excel как CSV или дождитесь серверного разбора.',
-        },
-      ],
-    }
+  const events = changeRows(store, user)
+  const ids = visibleCounterpartyIds(store, user)
+  const fieldMap = new Map<string, number>()
+  for (const event of events) {
+    fieldMap.set(event.fieldLabel, (fieldMap.get(event.fieldLabel) ?? 0) + 1)
   }
-
-  if (!lower.endsWith('.csv')) {
-    throw new Error('Нужен файл CSV или Excel')
+  const severity: Record<Severity, number> = { critical: 0, high: 0, low: 0 }
+  for (const event of events) severity[event.severity] += 1
+  return {
+    severity,
+    checks: store.checks.filter((item) => ids.has(item.counterpartyId)).slice(0, 20),
+    contractsTotal: visibleContracts(store, user).length,
+    changesTotal: events.length,
+    acknowledgedTotal: events.filter((item) => item.acknowledged).length,
+    unreadTotal: events.filter((item) => !item.acknowledged).length,
+    fieldCounts: [...fieldMap.entries()].map(([fieldLabel, count]) => ({ fieldLabel, count })),
   }
+}
 
-  const rows = parseCsv(await file.text())
-  if (rows.length < 2) {
+export async function previewUpload(file: File): Promise<UploadPreview> {
+  await delay(120)
+  currentUser()
+  return previewSpreadsheet(file)
+}
+
+export async function uploadContracts(
+  file: File,
+  mapping?: ColumnMapping,
+): Promise<UploadResult> {
+  await delay(280)
+  const store = readStore()
+  const user = currentUser()
+  const parsed = await parseSpreadsheet(file)
+  if (parsed.rows.length < 2) {
     throw new Error('В файле нет строк с договорами')
   }
+  const headers = parsed.rows[0]
+  const resolved =
+    mapping ??
+    ({
+      number: headers.findIndex((cell) => cell.trim().toLowerCase() === 'number'),
+      inn: headers.findIndex((cell) => cell.trim().toLowerCase() === 'inn'),
+      ownerEmail: headers.findIndex((cell) => cell.trim().toLowerCase() === 'owner_email'),
+      name: headers.findIndex((cell) => cell.trim().toLowerCase() === 'name'),
+      title: headers.findIndex((cell) => cell.trim().toLowerCase() === 'title'),
+    } satisfies ColumnMapping)
 
-  const header = rows[0].map((cell) => cell.toLowerCase())
-  const numberIdx = header.indexOf('number')
-  const innIdx = header.indexOf('inn')
-  const ownerIdx = header.indexOf('owner_email')
-  const nameIdx = header.indexOf('name')
-
-  if (numberIdx < 0 || innIdx < 0 || ownerIdx < 0) {
-    throw new Error('В шаблоне нужны колонки number, inn, owner_email')
+  const issues = mappingIssues(resolved)
+  if (issues.length > 0) {
+    throw new Error(issues.join('. '))
   }
 
   const errors: UploadRowError[] = []
   let rowsOk = 0
 
-  rows.slice(1).forEach((cells, index) => {
+  parsed.rows.slice(1).forEach((cells, index) => {
     const rowNumber = index + 2
-    const number = cells[numberIdx] ?? ''
-    const inn = cells[innIdx] ?? ''
-    const ownerEmail = (cells[ownerIdx] ?? '').toLowerCase()
-    const name = nameIdx >= 0 ? (cells[nameIdx] ?? '') : ''
+    const number = String(cells[resolved.number] ?? '').trim()
+    const inn = String(cells[resolved.inn] ?? '').replace(/\s/g, '')
+    const ownerEmail = String(cells[resolved.ownerEmail] ?? '')
+      .trim()
+      .toLowerCase()
+    const name = resolved.name >= 0 ? String(cells[resolved.name] ?? '').trim() : ''
+    const title = resolved.title >= 0 ? String(cells[resolved.title] ?? '').trim() : ''
 
     if (!number) {
       errors.push({ row: rowNumber, message: 'Нет номера договора' })
@@ -629,15 +393,29 @@ export async function uploadContracts(file: File): Promise<UploadResult> {
         ogrn: '—',
         kpp: '—',
         name: name || `Контрагент ${inn}`,
+        shortName: name || `Контрагент ${inn}`,
         legalAddress: '—',
         director: '—',
         status: 'Действующее',
         statusDate: '2026-12-01',
         lastSyncAt: null,
+        lastReconciledAt: null,
         syncStatus: 'ok',
         llmHint: null,
       }
       store.counterparties.push(counterparty)
+      store.official.push({
+        inn,
+        ogrn: '—',
+        kpp: '—',
+        name: counterparty.name,
+        shortName: counterparty.shortName,
+        legalAddress: '—',
+        director: '—',
+        status: 'Действующее',
+        statusDate: '2026-12-01',
+        available: true,
+      })
     }
 
     const exists = store.contracts.some(
@@ -647,6 +425,7 @@ export async function uploadContracts(file: File): Promise<UploadResult> {
       store.contracts.push({
         id: `c-${Date.now()}-${index}`,
         number,
+        title: title || `Договор ${number}`,
         counterpartyId: counterparty.id,
         ownerUserId: owner.id,
         uploadedAt: new Date().toISOString().slice(0, 10),
@@ -657,7 +436,7 @@ export async function uploadContracts(file: File): Promise<UploadResult> {
 
   store.uploads.unshift({
     id: `up-${Date.now()}`,
-    filename,
+    filename: file.name,
     uploadedBy: user.id,
     uploadedAt: new Date().toISOString(),
     rowsOk,
@@ -665,16 +444,13 @@ export async function uploadContracts(file: File): Promise<UploadResult> {
   })
   writeStore(store)
 
-  return { filename, rowsOk, rowsError: errors.length, errors }
+  return { filename: file.name, rowsOk, rowsError: errors.length, errors }
 }
 
 export async function getUploads(): Promise<Array<UploadBatch & { uploadedByName: string }>> {
   await delay()
+  requireAdmin()
   const store = readStore()
-  const user = currentUser()
-  if (user.role !== 'admin') {
-    throw new Error('Раздел доступен администратору')
-  }
   return store.uploads.map((batch) => ({
     ...batch,
     uploadedByName:
@@ -684,39 +460,276 @@ export async function getUploads(): Promise<Array<UploadBatch & { uploadedByName
 
 export async function getSyncJobs(): Promise<SyncJob[]> {
   await delay()
-  const user = currentUser()
-  if (user.role !== 'admin') {
-    throw new Error('Раздел доступен администратору')
-  }
+  requireAdmin()
   return readStore().jobs
 }
 
-export async function runSync(): Promise<SyncJob> {
-  await delay(700)
+export async function getSystemErrors(): Promise<SystemError[]> {
+  await delay()
+  requireAdmin()
+  return readStore().errors
+}
+
+export async function resolveSystemError(id: string): Promise<void> {
+  await delay(120)
+  requireAdmin()
   const store = readStore()
-  const user = currentUser()
-  if (user.role !== 'admin') {
-    throw new Error('Запуск сверки доступен администратору')
+  store.errors = store.errors.map((item) => (item.id === id ? { ...item, resolved: true } : item))
+  writeStore(store)
+}
+
+export async function getAdminUsers(): Promise<User[]> {
+  await delay()
+  requireAdmin()
+  return readStore().users
+}
+
+export async function updateUserRole(userId: string, role: Role): Promise<User> {
+  await delay()
+  requireAdmin()
+  const store = readStore()
+  const target = store.users.find((item) => item.id === userId)
+  if (!target) throw new Error('Пользователь не найден')
+  const admins = store.users.filter((item) => item.role === 'admin' && item.active)
+  if (target.role === 'admin' && role !== 'admin' && admins.length < 2) {
+    throw new Error('Нельзя снять роль с последнего администратора')
+  }
+  target.role = role
+  writeStore(store)
+  return target
+}
+
+export async function setUserActive(userId: string, active: boolean): Promise<void> {
+  await delay()
+  const actor = requireAdmin()
+  const store = readStore()
+  const target = store.users.find((item) => item.id === userId)
+  if (!target) throw new Error('Пользователь не найден')
+  if (target.id === actor.id && !active) {
+    throw new Error('Нельзя отключить собственную учётную запись')
+  }
+  target.active = active
+  writeStore(store)
+}
+
+export async function assignContractOwner(contractId: string, ownerUserId: string): Promise<void> {
+  await delay()
+  requireAdmin()
+  const store = readStore()
+  const owner = store.users.find((item) => item.id === ownerUserId && item.active)
+  if (!owner) throw new Error('Сотрудник недоступен')
+  const contract = store.contracts.find((item) => item.id === contractId)
+  if (!contract) throw new Error('Договор не найден')
+  contract.ownerUserId = ownerUserId
+  writeStore(store)
+}
+
+export async function runSync(): Promise<SyncJob> {
+  await delay(500)
+  requireAdmin()
+  const store = readStore()
+  const startedAt = new Date().toISOString()
+  let changed = 0
+  let failed = 0
+
+  for (const counterparty of store.counterparties) {
+    const official = store.official.find((item) => item.inn === counterparty.inn)
+    const checkedAt = new Date().toISOString()
+    if (!official || !official.available) {
+      failed += 1
+      counterparty.syncStatus = 'error'
+      store.checks.unshift({
+        id: `chk-${Date.now()}-${counterparty.id}`,
+        counterpartyId: counterparty.id,
+        inn: counterparty.inn,
+        checkedAt,
+        result: 'error',
+        source: 'demo-egrul',
+      })
+      continue
+    }
+
+    const diffs = compareRequisites(counterparty, official)
+    counterparty.lastSyncAt = checkedAt
+    counterparty.lastReconciledAt = checkedAt
+
+    if (diffs.length === 0) {
+      counterparty.syncStatus = isLiquidatedStatus(counterparty.status) ? 'liquidated' : 'ok'
+      store.checks.unshift({
+        id: `chk-${Date.now()}-${counterparty.id}`,
+        counterpartyId: counterparty.id,
+        inn: counterparty.inn,
+        checkedAt,
+        result: counterparty.syncStatus,
+        source: 'demo-egrul',
+      })
+      continue
+    }
+
+    const relatedContracts = store.contracts.filter((item) => item.counterpartyId === counterparty.id)
+    for (const diff of diffs) {
+      const severity = severityForDiff(diff)
+      const explanation = explainDiff(counterparty.name, diff)
+      for (const contract of relatedContracts) {
+        const eventId = `ch-${Date.now()}-${contract.id}-${diff.field}`
+        store.changes.unshift({
+          id: eventId,
+          contractId: contract.id,
+          counterpartyId: counterparty.id,
+          field: diff.field,
+          fieldLabel: diff.fieldLabel,
+          oldValue: diff.oldValue,
+          newValue: diff.newValue,
+          severity,
+          detectedAt: checkedAt,
+          llmText: explanation.llmText,
+          llmHint: explanation.llmHint,
+          acknowledged: false,
+        })
+        store.notifications.unshift({
+          id: `n-${eventId}`,
+          userId: contract.ownerUserId,
+          changeId: eventId,
+          counterpartyId: counterparty.id,
+          title: `${severity === 'critical' ? 'Критичное изменение' : 'Изменение реквизита'}: ${diff.fieldLabel}`,
+          body: `${counterparty.name}: ${diff.oldValue} → ${diff.newValue}`,
+          severity,
+          createdAt: checkedAt,
+          read: false,
+          channel: 'in_app',
+        })
+      }
+      if (diff.field === 'name') counterparty.name = diff.newValue
+      if (diff.field === 'shortName') counterparty.shortName = diff.newValue
+      if (diff.field === 'legal_address') counterparty.legalAddress = diff.newValue
+      if (diff.field === 'director') counterparty.director = diff.newValue
+      if (diff.field === 'status') {
+        counterparty.status = official.status
+        counterparty.statusDate = official.statusDate
+      }
+      if (diff.field === 'kpp') counterparty.kpp = diff.newValue
+      if (diff.field === 'ogrn') counterparty.ogrn = diff.newValue
+      changed += 1
+    }
+
+    counterparty.syncStatus = isLiquidatedStatus(counterparty.status) ? 'liquidated' : 'changed'
+    if (counterparty.syncStatus === 'liquidated') {
+      counterparty.llmHint = 'Остановите новые оплаты, сверьте акты и передайте договор юристу.'
+    }
+    store.checks.unshift({
+      id: `chk-${Date.now()}-${counterparty.id}`,
+      counterpartyId: counterparty.id,
+      inn: counterparty.inn,
+      checkedAt,
+      result: counterparty.syncStatus,
+      source: 'demo-egrul',
+    })
   }
 
-  const failed = store.counterparties.filter((item) => item.syncStatus === 'error').length
   const job: SyncJob = {
     id: `job-${Date.now()}`,
-    startedAt: new Date().toISOString(),
+    startedAt,
     finishedAt: new Date().toISOString(),
-    status: 'done',
+    status: failed > 0 && changed === 0 ? 'error' : 'done',
     checked: store.counterparties.length,
-    changed: store.changes.length,
+    changed,
     failed,
   }
   store.jobs.unshift(job)
-  store.counterparties = store.counterparties.map((item) =>
-    item.syncStatus === 'error' ? item : { ...item, lastSyncAt: job.finishedAt },
-  )
   writeStore(store)
   return job
 }
 
-export function resetDemoData() {
-  localStorage.removeItem(STORE_KEY)
+export async function getNotifications(): Promise<AppNotification[]> {
+  await delay()
+  const store = readStore()
+  const user = currentUser()
+  return visibleNotifications(store, user).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
+
+export async function markNotificationRead(id: string): Promise<void> {
+  await delay(80)
+  const store = readStore()
+  const user = currentUser()
+  const allowed = new Set(visibleNotifications(store, user).map((item) => item.id))
+  if (!allowed.has(id)) throw new Error('Уведомление недоступно')
+  store.notifications = store.notifications.map((item) =>
+    item.id === id ? { ...item, read: true } : item,
+  )
+  writeStore(store)
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await delay(80)
+  const store = readStore()
+  const user = currentUser()
+  const allowed = new Set(visibleNotifications(store, user).map((item) => item.id))
+  store.notifications = store.notifications.map((item) =>
+    allowed.has(item.id) ? { ...item, read: true } : item,
+  )
+  writeStore(store)
+}
+
+export async function getTasks(): Promise<TaskItem[]> {
+  await delay(80)
+  const user = currentUser()
+  return readStore().tasks.filter((item) => item.userId === user.id)
+}
+
+export async function completeTask(id: string): Promise<void> {
+  await delay(80)
+  const user = currentUser()
+  const store = readStore()
+  const task = store.tasks.find((item) => item.id === id && item.userId === user.id)
+  if (!task) throw new Error('Задача недоступна')
+  task.done = true
+  writeStore(store)
+}
+
+export async function searchWorkspace(query: string): Promise<SearchHit[]> {
+  await delay(80)
+  const store = readStore()
+  const user = currentUser()
+  const needle = query.trim().toLowerCase()
+  if (needle.length < 2) return []
+  const hits: SearchHit[] = []
+  for (const row of contractRows(store, user)) {
+    const hay = `${row.number} ${row.title} ${row.counterparty.name} ${row.counterparty.inn}`.toLowerCase()
+    if (hay.includes(needle)) {
+      hits.push({
+        id: row.id,
+        kind: 'contract',
+        title: `${row.number} · ${row.counterparty.shortName}`,
+        subtitle: row.counterparty.inn,
+        path: `/counterparties/${row.counterparty.id}`,
+      })
+    }
+  }
+  for (const event of changeRows(store, user)) {
+    const hay = `${event.counterpartyName} ${event.fieldLabel} ${event.contractNumber}`.toLowerCase()
+    if (hay.includes(needle)) {
+      hits.push({
+        id: event.id,
+        kind: 'change',
+        title: `${event.counterpartyName}: ${event.fieldLabel}`,
+        subtitle: event.contractNumber,
+        path: `/changes?event=${event.id}`,
+      })
+    }
+  }
+  return hits.slice(0, 8)
+}
+
+export async function getCheckHistory(): Promise<CheckRecord[]> {
+  await delay()
+  const store = readStore()
+  const user = currentUser()
+  const ids = visibleCounterpartyIds(store, user)
+  return store.checks.filter((item) => ids.has(item.counterpartyId))
+}
+
+export function resetDemoData() {
+  resetStore()
+}
+
+export type { UploadPreview }

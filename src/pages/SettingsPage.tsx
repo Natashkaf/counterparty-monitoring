@@ -1,11 +1,19 @@
+import { useState } from 'react'
+import { resetDemoData } from '../api/client'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { ExpandableTabs } from '../components/ui/ExpandableTabs'
+import { Monitor, Moon, Sun } from 'lucide-react'
 import { useSettings } from '../settings/useSettings'
 import type { ThemeMode } from '../settings/settings-context'
+import { useToast } from '../notifications/toast-context'
+import { useQueryClient } from '@tanstack/react-query'
 
-const themeOptions: Array<{ value: ThemeMode; label: string }> = [
-  { value: 'light', label: 'Светлая' },
-  { value: 'dark', label: 'Тёмная' },
-  { value: 'system', label: 'Как в системе' },
+const themeOptions: Array<{ id: ThemeMode; label: string; icon: typeof Moon }> = [
+  { id: 'dark', label: 'Тёмная', icon: Moon },
+  { id: 'light', label: 'Светлая', icon: Sun },
+  { id: 'system', label: 'Как в системе', icon: Monitor },
 ]
 
 function SettingSwitch({
@@ -20,7 +28,7 @@ function SettingSwitch({
   onChange: (value: boolean) => void
 }) {
   return (
-    <Card className="setting-row">
+    <div className="card setting-row">
       <div>
         <p className="setting-title">{label}</p>
         <p className="muted">{hint}</p>
@@ -35,33 +43,34 @@ function SettingSwitch({
       >
         <span />
       </button>
-    </Card>
+    </div>
   )
 }
 
 export function SettingsPage() {
   const { settings, setTheme, setCompactTables, setDefaultUnreadOnly } = useSettings()
+  const [confirmReset, setConfirmReset] = useState(false)
+  const toast = useToast()
+  const queryClient = useQueryClient()
 
   return (
-    <section>
-      <h1>Настройки</h1>
+    <section className="page">
+      <div className="page-head">
+        <div>
+          <h1>Настройки</h1>
+          <p>Тема, плотность таблиц и демонстрационные данные.</p>
+        </div>
+      </div>
 
       <Card>
         <p className="setting-title">Тема</p>
-        <p className="muted">Выберите светлую, тёмную тему или оформление как в системе.</p>
-        <div className="segmented" role="group" aria-label="Тема оформления">
-          {themeOptions.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={settings.theme === option.value ? 'active' : ''}
-              aria-pressed={settings.theme === option.value}
-              onClick={() => setTheme(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <p className="muted">По умолчанию используется тёмная тема.</p>
+        <ExpandableTabs
+          ariaLabel="Тема оформления"
+          value={settings.theme}
+          onChange={setTheme}
+          tabs={themeOptions}
+        />
       </Card>
 
       <SettingSwitch
@@ -76,6 +85,29 @@ export function SettingsPage() {
         label="Только непрочитанные"
         hint="При открытии ленты сразу показывать только непрочитанные изменения."
         onChange={setDefaultUnreadOnly}
+      />
+
+      <Card>
+        <h2>Демо-данные</h2>
+        <p className="muted">Сбрасывает локальное хранилище к исходному демонстрационному набору.</p>
+        <Button type="button" variant="danger" onClick={() => setConfirmReset(true)}>
+          Сбросить демо-данные
+        </Button>
+      </Card>
+
+      <ConfirmDialog
+        open={confirmReset}
+        title="Сбросить демо-данные?"
+        text="Все локальные изменения договоров, уведомлений и сверок будут удалены."
+        confirmLabel="Сбросить"
+        danger
+        onCancel={() => setConfirmReset(false)}
+        onConfirm={async () => {
+          resetDemoData()
+          setConfirmReset(false)
+          await queryClient.invalidateQueries()
+          toast.push('Демо-данные восстановлены', 'success')
+        }}
       />
     </section>
   )

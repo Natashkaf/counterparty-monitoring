@@ -10,6 +10,6 @@ export function RequireAuth() {
 export function RequireAdmin() {
   const { user } = useAuth()
   if (!user) return <Navigate to="/login" replace />
-  if (user.role !== 'admin') return <Navigate to="/changes" replace />
+  if (user.role !== 'admin') return <Navigate to="/" replace />
   return <Outlet />
 }

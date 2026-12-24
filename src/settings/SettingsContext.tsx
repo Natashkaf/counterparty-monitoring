@@ -7,7 +7,7 @@ import {
   type ThemeMode,
 } from './settings-context'
 
-const STORAGE_KEY = 'kontragent-monitor-settings'
+const STORAGE_KEY = 'kontragent-monitor-settings-v2'
 
 function readStoredSettings(): AppSettings {
   const raw = localStorage.getItem(STORAGE_KEY)

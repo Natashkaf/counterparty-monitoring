@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
-import { ParticleField } from '../components/ParticleField'
+import { Logo } from '../components/Logo'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
 
 export function LoginPage() {
   const { user, login } = useAuth()
@@ -14,7 +13,7 @@ export function LoginPage() {
   const [pending, setPending] = useState(false)
 
   if (user) {
-    return <Navigate to={user.role === 'admin' ? '/admin' : '/changes'} replace />
+    return <Navigate to="/" replace />
   }
 
   async function onSubmit(event: FormEvent) {
@@ -22,8 +21,8 @@ export function LoginPage() {
     setPending(true)
     setError('')
     try {
-      const nextUser = await login(email, password)
-      navigate(nextUser.role === 'admin' ? '/admin' : '/changes')
+      await login(email, password)
+      navigate('/')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка входа')
     } finally {
@@ -33,15 +32,19 @@ export function LoginPage() {
 
   return (
     <div className="login-page">
-      <ParticleField />
-      <div className="login-stage">
-        <Card className="login-box">
+      <section className="login-hero">
+        <div className="login-hero-panel">
+          <Logo to="" size="xl" showWordmark={false} />
+          <p className="wordmark login-wordmark">CONTRAGENT</p>
+          <p className="login-hero-copy">Мониторинг реквизитов контрагентов по договорам.</p>
+        </div>
+      </section>
+      <section className="login-panel">
+        <div className="login-card">
+          <h1>Вход в систему</h1>
+          <p className="muted">Войдите, чтобы открыть договоры, ленту изменений и уведомления.</p>
           <form onSubmit={onSubmit}>
-            <p className="brand login-brand">
-              Контрагент.<span>Монитор</span>
-            </p>
-            <h1>Вход</h1>
-            <label>
+            <label className="field">
               Email
               <input
                 value={email}
@@ -49,7 +52,7 @@ export function LoginPage() {
                 autoComplete="username"
               />
             </label>
-            <label>
+            <label className="field">
               Пароль
               <input
                 type="password"
@@ -58,19 +61,31 @@ export function LoginPage() {
                 autoComplete="current-password"
               />
             </label>
-            {error ? <p className="state-error">{error}</p> : null}
+            {error ? <p className="state state-error">{error}</p> : null}
             <Button type="submit" disabled={pending}>
               {pending ? 'Входим...' : 'Войти'}
             </Button>
-            <ul className="demo-list">
-              <li>Демо-доступ, пароль demo</li>
-              <li>ivanov@demo.local — сотрудник</li>
-              <li>petrova@demo.local — сотрудник</li>
-              <li>admin@demo.local — администратор</li>
-            </ul>
           </form>
-        </Card>
-      </div>
+          <ul className="demo-list">
+            <li>Демо-доступ, пароль demo</li>
+            <li>
+              <button type="button" className="btn btn-ghost" onClick={() => setEmail('ivanov@demo.local')}>
+                ivanov@demo.local — сотрудник
+              </button>
+            </li>
+            <li>
+              <button type="button" className="btn btn-ghost" onClick={() => setEmail('petrova@demo.local')}>
+                petrova@demo.local — сотрудник
+              </button>
+            </li>
+            <li>
+              <button type="button" className="btn btn-ghost" onClick={() => setEmail('admin@demo.local')}>
+                admin@demo.local — администратор
+              </button>
+            </li>
+          </ul>
+        </div>
+      </section>
     </div>
   )
 }

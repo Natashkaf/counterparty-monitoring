@@ -1,47 +1,183 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { getSyncJobs, getUploads, runSync } from '../api/client'
+import {
+  assignContractOwner,
+  getAdminUsers,
+  getContracts,
+  getSyncJobs,
+  getSystemErrors,
+  getUploads,
+  resolveSystemError,
+  runSync,
+  setUserActive,
+  updateUserRole,
+} from '../api/client'
 import { formatDateTime } from '../api/format'
+import { jobStatusLabel, roleLabel } from '../api/labels'
+import type { ContractRow, Role } from '../api/types'
 import { TableWrap } from '../components/TableWrap'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { useToast } from '../notifications/toast-context'
 
 export function AdminPage() {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const [confirmSync, setConfirmSync] = useState(false)
+  const usersQuery = useQuery({ queryKey: ['admin-users'], queryFn: getAdminUsers })
   const uploadsQuery = useQuery({ queryKey: ['uploads'], queryFn: getUploads })
   const jobsQuery = useQuery({ queryKey: ['sync-jobs'], queryFn: getSyncJobs })
-  const syncMutation = useMutation({
-    mutationFn: runSync,
-    onSuccess: async () => {
-      setConfirmSync(false)
-      await queryClient.invalidateQueries({ queryKey: ['sync-jobs'] })
-      await queryClient.invalidateQueries({ queryKey: ['contracts'] })
-    },
+  const errorsQuery = useQuery({ queryKey: ['system-errors'], queryFn: getSystemErrors })
+  const contractsQuery = useQuery({
+    queryKey: ['admin-contracts'],
+    queryFn: async () => (await getContracts({ page: 1, pageSize: 50 })) as { items: ContractRow[] },
   })
 
+  const syncMutation = useMutation({
+    mutationFn: runSync,
+    onSuccess: async (job) => {
+      setConfirmSync(false)
+      toast.push(`Сверка завершена: изменений ${job.changed}, ошибок ${job.failed}`, 'success')
+      await queryClient.invalidateQueries()
+    },
+    onError: (err) => toast.push(err instanceof Error ? err.message : 'Сверка не выполнена', 'error'),
+  })
+
+  async function refreshAdmin() {
+    await queryClient.invalidateQueries()
+  }
+
   return (
-    <section>
+    <section className="page">
       <div className="page-head">
-        <h1>Обзор администратора</h1>
-        <Button
-          type="button"
-          onClick={() => setConfirmSync(true)}
-          disabled={syncMutation.isPending}
-        >
+        <div>
+          <h1>Администрирование</h1>
+          <p>Пользователи, доступы, загрузки, сверка и системные ошибки.</p>
+        </div>
+        <Button type="button" onClick={() => setConfirmSync(true)} disabled={syncMutation.isPending}>
           {syncMutation.isPending ? 'Сверка...' : 'Запустить сверку'}
         </Button>
       </div>
 
-      {syncMutation.isError ? <ErrorState text="Сверка не выполнена" /> : null}
       {syncMutation.data ? (
         <Card>
-          Последний ручной запуск: проверено {syncMutation.data.checked}, ошибок{' '}
-          {syncMutation.data.failed}
+          Последний ручной запуск: проверено {syncMutation.data.checked}, изменений{' '}
+          {syncMutation.data.changed}, ошибок {syncMutation.data.failed}
         </Card>
       ) : null}
+
+      <Card>
+        <h2>Пользователи и роли</h2>
+        {usersQuery.isLoading ? <LoadingState /> : null}
+        {usersQuery.data ? (
+          <TableWrap>
+            <table>
+              <thead>
+                <tr>
+                  <th>ФИО</th>
+                  <th>Email</th>
+                  <th>Роль</th>
+                  <th>Доступ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {usersQuery.data.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.fullName}</td>
+                    <td>{item.email}</td>
+                    <td>
+                      <select
+                        value={item.role}
+                        onChange={async (event) => {
+                          try {
+                            await updateUserRole(item.id, event.target.value as Role)
+                            toast.push('Роль обновлена', 'success')
+                            await refreshAdmin()
+                          } catch (err) {
+                            toast.push(err instanceof Error ? err.message : 'Не удалось сменить роль', 'error')
+                          }
+                        }}
+                      >
+                        <option value="employee">{roleLabel.employee}</option>
+                        <option value="admin">{roleLabel.admin}</option>
+                      </select>
+                    </td>
+                    <td>
+                      <Button
+                        type="button"
+                        variant={item.active ? 'secondary' : 'primary'}
+                        onClick={async () => {
+                          try {
+                            await setUserActive(item.id, !item.active)
+                            toast.push(item.active ? 'Доступ отключён' : 'Доступ включён', 'success')
+                            await refreshAdmin()
+                          } catch (err) {
+                            toast.push(err instanceof Error ? err.message : 'Не удалось изменить доступ', 'error')
+                          }
+                        }}
+                      >
+                        {item.active ? 'Отключить' : 'Включить'}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        ) : null}
+      </Card>
+
+      <Card>
+        <h2>Назначение ответственных</h2>
+        {contractsQuery.data ? (
+          <TableWrap>
+            <table>
+              <thead>
+                <tr>
+                  <th>Договор</th>
+                  <th>Контрагент</th>
+                  <th>Ответственный</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contractsQuery.data.items.map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.number}</td>
+                    <td>{row.counterparty.name}</td>
+                    <td>
+                      <select
+                        value={row.ownerUserId}
+                        onChange={async (event) => {
+                          try {
+                            await assignContractOwner(row.id, event.target.value)
+                            toast.push('Ответственный назначен', 'success')
+                            await refreshAdmin()
+                          } catch (err) {
+                            toast.push(
+                              err instanceof Error ? err.message : 'Не удалось назначить ответственного',
+                              'error',
+                            )
+                          }
+                        }}
+                      >
+                        {usersQuery.data
+                          ?.filter((item) => item.active)
+                          .map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.fullName}
+                            </option>
+                          ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        ) : null}
+      </Card>
 
       <h2>Загрузки</h2>
       {uploadsQuery.isLoading ? <LoadingState /> : null}
@@ -62,11 +198,11 @@ export function AdminPage() {
             <tbody>
               {uploadsQuery.data.map((batch) => (
                 <tr key={batch.id}>
-                  <td data-label="Файл">{batch.filename}</td>
-                  <td data-label="Кто загрузил">{batch.uploadedByName}</td>
-                  <td data-label="Когда">{formatDateTime(batch.uploadedAt)}</td>
-                  <td data-label="Успешно">{batch.rowsOk}</td>
-                  <td data-label="Ошибки">{batch.rowsError}</td>
+                  <td>{batch.filename}</td>
+                  <td>{batch.uploadedByName}</td>
+                  <td className="nowrap">{formatDateTime(batch.uploadedAt)}</td>
+                  <td>{batch.rowsOk}</td>
+                  <td>{batch.rowsError}</td>
                 </tr>
               ))}
             </tbody>
@@ -75,7 +211,6 @@ export function AdminPage() {
       ) : null}
 
       <h2>Задания сверки</h2>
-      {jobsQuery.isLoading ? <LoadingState /> : null}
       {jobsQuery.data?.length === 0 ? <EmptyState text="Заданий сверки нет" /> : null}
       {jobsQuery.data && jobsQuery.data.length > 0 ? (
         <TableWrap>
@@ -93,12 +228,66 @@ export function AdminPage() {
             <tbody>
               {jobsQuery.data.map((job) => (
                 <tr key={job.id}>
-                  <td data-label="Старт">{formatDateTime(job.startedAt)}</td>
-                  <td data-label="Финиш">{formatDateTime(job.finishedAt)}</td>
-                  <td data-label="Статус">{job.status}</td>
-                  <td data-label="Проверено">{job.checked}</td>
-                  <td data-label="Изменено">{job.changed}</td>
-                  <td data-label="Ошибки">{job.failed}</td>
+                  <td className="nowrap">{formatDateTime(job.startedAt)}</td>
+                  <td className="nowrap">{formatDateTime(job.finishedAt)}</td>
+                  <td>{jobStatusLabel[job.status]}</td>
+                  <td>{job.checked}</td>
+                  <td>{job.changed}</td>
+                  <td>{job.failed}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      ) : null}
+
+      <h2>Системные ошибки</h2>
+      {errorsQuery.data?.length === 0 ? <EmptyState text="Ошибок нет" /> : null}
+      {errorsQuery.data && errorsQuery.data.length > 0 ? (
+        <TableWrap>
+          <table className="errors-table">
+            <colgroup>
+              <col className="col-source" />
+              <col />
+              <col className="col-date" />
+              <col className="col-status" />
+              <col className="col-action" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Источник</th>
+                <th>Сообщение</th>
+                <th>Когда</th>
+                <th>Статус</th>
+                <th>Действие</th>
+              </tr>
+            </thead>
+            <tbody>
+              {errorsQuery.data.map((item) => (
+                <tr key={item.id}>
+                  <td className="nowrap">{item.source}</td>
+                  <td>
+                    <div className="cell-clip" title={item.message}>
+                      {item.message}
+                    </div>
+                  </td>
+                  <td className="nowrap">{formatDateTime(item.at)}</td>
+                  <td>{item.resolved ? 'закрыта' : 'открыта'}</td>
+                  <td>
+                    {!item.resolved ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={async () => {
+                          await resolveSystemError(item.id)
+                          toast.push('Ошибка отмечена как разобранная', 'success')
+                          await errorsQuery.refetch()
+                        }}
+                      >
+                        Отметить разобранной
+                      </Button>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -109,7 +298,7 @@ export function AdminPage() {
       <ConfirmDialog
         open={confirmSync}
         title="Запустить сверку?"
-        text="Будет выполнена ручная сверка реквизитов по загруженному перечню."
+        text="Будет выполнено сравнение текущих реквизитов с демо-снимком ЕГРЮЛ. Нейросеть для выявления изменений не используется."
         confirmLabel="Запустить"
         onCancel={() => setConfirmSync(false)}
         onConfirm={() => syncMutation.mutate()}

@@ -16,7 +16,7 @@ export interface SettingsContextValue {
 }
 
 export const defaultSettings: AppSettings = {
-  theme: 'light',
+  theme: 'dark',
   compactTables: false,
   defaultUnreadOnly: false,
 }

@@ -5,6 +5,7 @@ interface ConfirmDialogProps {
   title: string
   text: string
   confirmLabel: string
+  danger?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -14,6 +15,7 @@ export function ConfirmDialog({
   title,
   text,
   confirmLabel,
+  danger = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -22,7 +24,7 @@ export function ConfirmDialog({
   return (
     <div className="dialog-backdrop" role="presentation" onClick={onCancel}>
       <div
-        className="dialog card"
+        className="dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
@@ -34,7 +36,7 @@ export function ConfirmDialog({
           <Button type="button" variant="secondary" onClick={onCancel}>
             Отмена
           </Button>
-          <Button type="button" onClick={onConfirm}>
+          <Button type="button" variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

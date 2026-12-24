@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { getUnreadCount } from '../api/client'
+import { getDashboard, getUnreadCount } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { Button } from '../components/ui/Button'
@@ -16,22 +16,46 @@ export function AccountPage() {
     queryFn: getUnreadCount,
     enabled: Boolean(user),
   })
+  const dashboardQuery = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
 
   return (
-    <section>
-      <h1>Личный кабинет</h1>
+    <section className="page">
+      <div className="page-head">
+        <div>
+          <h1>Личный кабинет</h1>
+          <p>Профиль, роль и зона ответственности по договорам.</p>
+        </div>
+      </div>
       <Card>
-        <p>ФИО: {user?.fullName}</p>
-        <p>Email: {user?.email}</p>
-        <p>Роль: {user?.role === 'admin' ? 'администратор' : 'сотрудник'}</p>
-        <p>Непрочитанные изменения: {unreadQuery.data ?? '—'}</p>
+        <div className="req-grid">
+          <div>
+            <span>ФИО</span>
+            <strong>{user?.fullName}</strong>
+          </div>
+          <div>
+            <span>Email</span>
+            <strong>{user?.email}</strong>
+          </div>
+          <div>
+            <span>Роль</span>
+            <strong>{user?.role === 'admin' ? 'администратор' : 'сотрудник'}</strong>
+          </div>
+          <div>
+            <span>Непрочитанные уведомления</span>
+            <strong>{unreadQuery.data ?? '—'}</strong>
+          </div>
+          <div>
+            <span>Договоры в зоне ответственности</span>
+            <strong>{dashboardQuery.data?.contractsTotal ?? '—'}</strong>
+          </div>
+        </div>
       </Card>
 
       <div className="page-head">
-        <Link className="button-link" to="/settings">
+        <Link className="btn btn-secondary" to="/settings">
           Открыть настройки
         </Link>
-        <Button type="button" variant="secondary" onClick={() => setConfirmLogout(true)}>
+        <Button type="button" variant="danger" onClick={() => setConfirmLogout(true)}>
           Выйти
         </Button>
       </div>
@@ -41,6 +65,7 @@ export function AccountPage() {
         title="Выйти из системы?"
         text="Сессия будет закрыта, для продолжения работы потребуется снова войти."
         confirmLabel="Выйти"
+        danger
         onCancel={() => setConfirmLogout(false)}
         onConfirm={() => {
           logout()

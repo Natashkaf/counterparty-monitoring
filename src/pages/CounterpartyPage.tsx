@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { getCounterparty } from '../api/client'
 import { formatDate, formatDateTime } from '../api/format'
 import { isLiquidatedStatus, severityLabel, syncStatusLabel } from '../api/labels'
+import { TableWrap } from '../components/TableWrap'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
@@ -23,47 +24,169 @@ export function CounterpartyPage() {
   const { counterparty, contracts, history } = cardQuery.data
 
   return (
-    <section>
+    <section className="page">
       <p>
-        <Link to="/contracts">← К договорам</Link>
+        <Link to="/contracts">К договорам</Link>
       </p>
-      <h1>{counterparty.name}</h1>
+      <div className="page-head">
+        <div>
+          <h1>{counterparty.name}</h1>
+          <p>
+            {counterparty.shortName} · ИНН {counterparty.inn}
+          </p>
+        </div>
+        <Badge tone={isLiquidatedStatus(counterparty.status) ? 'critical' : 'ok'}>
+          {counterparty.status}
+        </Badge>
+      </div>
+
       <Card>
-        <p>ИНН: {counterparty.inn}</p>
-        <p>ОГРН: {counterparty.ogrn}</p>
-        <p>КПП: {counterparty.kpp}</p>
-        <p>Адрес: {counterparty.legalAddress}</p>
-        <p>Руководитель: {counterparty.director}</p>
-        <p>Статус ЕГРЮЛ: {counterparty.status}</p>
-        <p>Дата статуса: {formatDate(counterparty.statusDate)}</p>
-        <p>Сверка: {syncStatusLabel[counterparty.syncStatus]}</p>
-        <p>Источник: сервис ФНС «Предоставление сведений из ЕГРЮЛ/ЕГРИП»</p>
-        <p>Договоры: {contracts.map((item) => item.number).join(', ')}</p>
+        <h2>Реквизиты</h2>
+        <div className="req-grid">
+          <div>
+            <span>Полное наименование</span>
+            <strong>{counterparty.name}</strong>
+          </div>
+          <div>
+            <span>Краткое наименование</span>
+            <strong>{counterparty.shortName}</strong>
+          </div>
+          <div>
+            <span>ИНН</span>
+            <strong>{counterparty.inn}</strong>
+          </div>
+          <div>
+            <span>ОГРН</span>
+            <strong>{counterparty.ogrn}</strong>
+          </div>
+          <div>
+            <span>КПП</span>
+            <strong>{counterparty.kpp}</strong>
+          </div>
+          <div>
+            <span>Руководитель</span>
+            <strong>{counterparty.director}</strong>
+          </div>
+          <div>
+            <span>Юридический адрес</span>
+            <strong>{counterparty.legalAddress}</strong>
+          </div>
+          <div>
+            <span>Статус ЕГРЮЛ</span>
+            <strong>{counterparty.status}</strong>
+          </div>
+          <div>
+            <span>Дата статуса</span>
+            <strong>{formatDate(counterparty.statusDate)}</strong>
+          </div>
+          <div>
+            <span>Последняя сверка</span>
+            <strong>
+              {counterparty.lastReconciledAt
+                ? formatDateTime(counterparty.lastReconciledAt)
+                : 'ещё не выполнялась'}
+            </strong>
+          </div>
+          <div>
+            <span>Статус сверки</span>
+            <strong>{syncStatusLabel[counterparty.syncStatus]}</strong>
+          </div>
+          <div>
+            <span>Источник</span>
+            <strong>Демо-контур ЕГРЮЛ, без прямой интеграции с egrul.nalog.ru</strong>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <h2>Связанные договоры</h2>
+        {contracts.length === 0 ? <EmptyState text="Связанных договоров нет" /> : null}
+        {contracts.length > 0 ? (
+          <TableWrap>
+            <table>
+              <thead>
+                <tr>
+                  <th>Номер</th>
+                  <th>Предмет</th>
+                  <th>Ответственный</th>
+                  <th>Загружен</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contracts.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.number}</td>
+                    <td>{item.title}</td>
+                    <td>{item.ownerName}</td>
+                    <td>{formatDate(item.uploadedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        ) : null}
       </Card>
 
       {isLiquidatedStatus(counterparty.status) && counterparty.llmHint ? (
-        <Card tone="pink">
-          <h2>Подсказка</h2>
+        <Card>
+          <h2>Подсказка по дальнейшим действиям</h2>
           <p>{counterparty.llmHint}</p>
         </Card>
       ) : null}
 
       <h2>История изменений</h2>
       {history.length === 0 ? <EmptyState text="Изменений по контрагенту нет" /> : null}
-      <div className="stack">
-        {history.map((event) => (
-          <Card key={event.id}>
-            <div className="event-meta">
-              <p className="diff">
-                {event.fieldLabel}: {event.oldValue} → {event.newValue}
-              </p>
-              <Badge tone={event.severity}>{severityLabel[event.severity]}</Badge>
-            </div>
-            <p>{formatDateTime(event.detectedAt)}</p>
-            <p>{event.llmText}</p>
-          </Card>
-        ))}
-      </div>
+      {history.length > 0 ? (
+        <TableWrap>
+          <table className="history-table">
+            <colgroup>
+              <col className="col-date" />
+              <col className="col-contract" />
+              <col className="col-field" />
+              <col />
+              <col />
+              <col className="col-sev" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Договор</th>
+                <th>Поле</th>
+                <th>Было</th>
+                <th>Стало</th>
+                <th>Критичность</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((event) => (
+                <tr key={event.id}>
+                  <td className="nowrap">{formatDateTime(event.detectedAt)}</td>
+                  <td className="nowrap">{event.contractNumber}</td>
+                  <td>
+                    {event.fieldLabel}
+                    <div className="cell-muted cell-clip" title={event.llmText}>
+                      {event.llmText}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="cell-clip" title={event.oldValue}>
+                      {event.oldValue}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="cell-clip" title={event.newValue}>
+                      {event.newValue}
+                    </div>
+                  </td>
+                  <td>
+                    <Badge tone={event.severity}>{severityLabel[event.severity]}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      ) : null}
     </section>
   )
 }

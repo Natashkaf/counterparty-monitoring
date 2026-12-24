@@ -6,10 +6,12 @@ import { AdminPage } from './pages/AdminPage'
 import { ChangesPage } from './pages/ChangesPage'
 import { ContractsPage } from './pages/ContractsPage'
 import { CounterpartyPage } from './pages/CounterpartyPage'
+import { DashboardPage } from './pages/DashboardPage'
 import { LiquidatedPage } from './pages/LiquidatedPage'
 import { LoginPage } from './pages/LoginPage'
+import { NotificationsPage } from './pages/NotificationsPage'
+import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { SummariesPage } from './pages/SummariesPage'
 import { UploadPage } from './pages/UploadPage'
 
 export default function App() {
@@ -18,12 +20,14 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
-          <Route path="/" element={<Navigate to="/changes" replace />} />
+          <Route path="/" element={<DashboardPage />} />
           <Route path="/changes" element={<ChangesPage />} />
           <Route path="/contracts" element={<ContractsPage />} />
           <Route path="/counterparties/:id" element={<CounterpartyPage />} />
           <Route path="/reports/liquidated" element={<LiquidatedPage />} />
-          <Route path="/summaries" element={<SummariesPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/summaries" element={<Navigate to="/reports" replace />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/uploads" element={<UploadPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/settings" element={<SettingsPage />} />
