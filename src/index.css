@@ -214,8 +214,8 @@ textarea:focus-visible {
 }
 
 .brand-lockup.xl .brand-mark {
-  width: 220px;
-  height: 220px;
+  width: 250px;
+  height: 250px;
 }
 
 .brand-copy {
@@ -1035,15 +1035,166 @@ th select {
   border-color: transparent;
 }
 
-.dropzone {
-  display: grid;
-  gap: 12px;
-  padding: 24px;
-  border-style: dashed;
+.file-upload-card {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 
-.dropzone.over {
+.file-upload-body,
+.file-upload-list {
+  padding: 20px;
+}
+
+.file-upload-head,
+.file-upload-title,
+.file-upload-item,
+.file-upload-actions,
+.file-upload-list li {
+  display: flex;
+  align-items: center;
+}
+
+.file-upload-head,
+.file-upload-list li {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.file-upload-title,
+.file-upload-item,
+.file-upload-actions {
+  gap: 12px;
+  min-width: 0;
+}
+
+.file-upload-title h3,
+.file-upload-drop p,
+.file-upload-meta p {
+  margin: 0;
+}
+
+.file-upload-title p,
+.file-upload-drop span {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.file-upload-mark,
+.file-upload-ext {
+  display: grid;
+  place-items: center;
+  background: var(--fill);
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.file-upload-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+}
+
+.file-upload-drop {
+  margin-top: 18px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius);
+  text-align: center;
+  cursor: pointer;
+  color: var(--muted);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.file-upload-drop p {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.file-upload-drop.over,
+.file-upload-drop:hover {
   border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.file-upload-drop.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.file-upload-drop .btn {
+  margin-top: 6px;
+  pointer-events: none;
+}
+
+.file-upload-list {
+  border-top: 1px solid var(--line);
+}
+
+.file-upload-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 14px;
+}
+
+.file-upload-ext {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.file-upload-meta {
+  min-width: 0;
+}
+
+.file-upload-meta p {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: min(420px, 56vw);
+}
+
+.file-upload-dot {
+  margin: 0 6px;
+}
+
+.file-upload-meta .is-uploading {
+  color: var(--accent);
+}
+
+.file-upload-meta .is-done,
+.file-upload-ok {
+  color: var(--ok);
+}
+
+.file-upload-meta .is-error {
+  color: var(--danger);
+}
+
+.upload-progress {
+  margin-top: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.upload-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
 }
 
 .file-input {
@@ -1151,26 +1302,62 @@ th select {
 }
 
 .login-page {
+  --bg: #060b17;
+  --surface: rgba(6, 11, 23, 0.72);
+  --raised: rgba(6, 11, 23, 0.82);
+  --fill: rgba(252, 252, 254, 0.06);
+  --fill-hover: rgba(252, 252, 254, 0.1);
+  --line: rgba(252, 252, 254, 0.14);
+  --text: #fcfcfe;
+  --muted: #c5c7c9;
+  --accent: #c8ff00;
+  --accent-ink: #060b17;
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
-  background: var(--bg);
+  background: #060b17;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.login-bg-canvas,
+.login-bg-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.login-bg-canvas {
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.login-bg-scrim {
+  z-index: 1;
+  background: rgba(6, 11, 23, 0.38);
+  pointer-events: none;
 }
 
 .login-hero,
 .login-panel {
+  position: relative;
+  z-index: 2;
   display: grid;
   place-items: center;
   padding: 32px;
 }
 
 .login-hero-panel {
-  width: min(520px, 100%);
+  width: min(680px, 100%);
   min-height: min(520px, calc(100vh - 64px));
   padding: 40px 32px;
   border-radius: 28px;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border: 1px solid transparent;
+  background: transparent;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -1178,16 +1365,18 @@ th select {
   text-align: center;
 }
 
-.login-wordmark {
-  font-size: 28px;
-  letter-spacing: 0.12em;
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
 }
 
-.login-hero-copy {
+.login-wordmark {
   margin: 0;
-  max-width: 280px;
-  color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: 46px;
+  letter-spacing: 0.1em;
+  color: var(--text);
 }
 
 .login-card {
@@ -1195,6 +1384,7 @@ th select {
   padding: 28px;
   background: var(--raised);
   border-radius: 24px;
+  backdrop-filter: blur(16px);
 }
 
 .login-card form {
@@ -1337,15 +1527,34 @@ th select {
     grid-template-columns: 1fr;
   }
 
+  .login-hero,
+  .login-panel {
+    padding: 20px 16px;
+  }
+
   .login-hero-panel {
     min-height: 0;
     width: min(420px, 100%);
-    padding: 28px 20px;
+    padding: 20px 8px;
   }
 
   .brand-lockup.xl .brand-mark {
-    width: 148px;
-    height: 148px;
+    width: min(178px, calc(38vw - 10px));
+    height: min(178px, calc(38vw - 10px));
+  }
+
+  .login-brand {
+    gap: 12px;
+    max-width: 100%;
+  }
+
+  .login-wordmark {
+    font-size: clamp(24px, 6.4vw, 32px);
+    letter-spacing: 0.08em;
+  }
+
+  .login-card {
+    width: min(420px, 100%);
   }
 }
 

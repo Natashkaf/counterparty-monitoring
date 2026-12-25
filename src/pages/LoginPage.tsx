@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
+import { LoginBackground } from '../components/LoginBackground'
 import { Logo } from '../components/Logo'
 import { Button } from '../components/ui/Button'
 
@@ -32,11 +33,14 @@ export function LoginPage() {
 
   return (
     <div className="login-page">
+      <LoginBackground />
+      <div className="login-bg-scrim" aria-hidden="true" />
       <section className="login-hero">
         <div className="login-hero-panel">
-          <Logo to="" size="xl" showWordmark={false} />
-          <p className="wordmark login-wordmark">CONTRAGENT</p>
-          <p className="login-hero-copy">Мониторинг реквизитов контрагентов по договорам.</p>
+          <div className="login-brand">
+            <Logo to="" size="xl" showWordmark={false} />
+            <p className="wordmark login-wordmark">CONTRAGENT</p>
+          </div>
         </div>
       </section>
       <section className="login-panel">

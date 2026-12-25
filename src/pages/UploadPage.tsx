@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type DragEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { previewUpload, uploadContracts } from '../api/client'
 import type { ColumnMapping, UploadPreview, UploadResult } from '../api/types'
 import { ErrorState } from '../components/UiState'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { FileUploadCard, type UploadedFile } from '../components/ui/FileUploadCard'
 import { TableWrap } from '../components/TableWrap'
 import { useToast } from '../notifications/toast-context'
 
@@ -16,16 +17,27 @@ const mappingFields: Array<{ key: keyof ColumnMapping; label: string; required?:
   { key: 'title', label: 'Предмет договора' },
 ]
 
+const MAX_FILE_SIZE = 50 * 1024 * 1024
+const ACCEPT = '.csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+function isSpreadsheet(file: File) {
+  const name = file.name.toLowerCase()
+  return name.endsWith('.csv') || name.endsWith('.xlsx') || name.endsWith('.xls')
+}
+
+function fileId(file: File) {
+  return `${file.name}-${file.size}-${file.lastModified}`
+}
+
 export function UploadPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<UploadedFile[]>([])
   const [preview, setPreview] = useState<UploadPreview | null>(null)
   const [mapping, setMapping] = useState<ColumnMapping | null>(null)
   const [result, setResult] = useState<UploadResult | null>(null)
   const [error, setError] = useState('')
-  const [over, setOver] = useState(false)
 
   const previewMutation = useMutation({
     mutationFn: previewUpload,
@@ -34,11 +46,18 @@ export function UploadPage() {
       setMapping(data.suggestedMapping)
       setError('')
       setResult(null)
+      setFiles((current) =>
+        current.map((item) => ({ ...item, progress: 100, status: 'completed', error: undefined })),
+      )
     },
     onError: (err) => {
+      const message = err instanceof Error ? err.message : 'Не удалось прочитать файл'
       setPreview(null)
       setMapping(null)
-      setError(err instanceof Error ? err.message : 'Не удалось прочитать файл')
+      setError(message)
+      setFiles((current) =>
+        current.map((item) => ({ ...item, progress: 0, status: 'error', error: message })),
+      )
     },
   })
 
@@ -50,29 +69,102 @@ export function UploadPage() {
     onSuccess: async (data) => {
       setResult(data)
       setError('')
+      setFiles((current) =>
+        current.map((item) => ({ ...item, progress: 100, status: 'completed', error: undefined })),
+      )
       toast.push(
         data.rowsError > 0 ? 'Загрузка завершена с ошибками' : 'Перечень загружен',
         data.rowsError > 0 ? 'error' : 'success',
       )
       await queryClient.invalidateQueries({ queryKey: ['contracts'] })
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      await queryClient.invalidateQueries({ queryKey: ['uploads'] })
     },
     onError: (err) => {
+      const message = err instanceof Error ? err.message : 'Ошибка загрузки'
       setResult(null)
-      setError(err instanceof Error ? err.message : 'Ошибка загрузки')
+      setError(message)
+      setFiles((current) =>
+        current.map((item) => ({ ...item, progress: 0, status: 'error', error: message })),
+      )
     },
   })
 
-  function takeFile(nextFile: File | null) {
-    setFile(nextFile)
+  useEffect(() => {
+    if (!previewMutation.isPending && !uploadMutation.isPending) return
+    const timer = window.setInterval(() => {
+      setFiles((current) =>
+        current.map((item) =>
+          item.status === 'uploading'
+            ? { ...item, progress: Math.min(90, item.progress + 14) }
+            : item,
+        ),
+      )
+    }, 80)
+    return () => window.clearInterval(timer)
+  }, [previewMutation.isPending, uploadMutation.isPending])
+
+  function resetSelection() {
+    setFile(null)
+    setFiles([])
+    setPreview(null)
+    setMapping(null)
     setResult(null)
-    if (nextFile) previewMutation.mutate(nextFile)
+    setError('')
   }
 
-  function onDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    setOver(false)
-    takeFile(event.dataTransfer.files[0] ?? null)
+  function takeFiles(nextFiles: File[]) {
+    const nextFile = nextFiles.find(isSpreadsheet) ?? nextFiles[0]
+    if (!nextFile) return
+    if (!isSpreadsheet(nextFile)) {
+      setFile(null)
+      setPreview(null)
+      setMapping(null)
+      setResult(null)
+      setError('Нужен файл CSV или Excel')
+      setFiles([
+        {
+          id: fileId(nextFile),
+          file: nextFile,
+          progress: 0,
+          status: 'error',
+          error: 'Нужен файл CSV или Excel',
+        },
+      ])
+      return
+    }
+    if (nextFile.size > MAX_FILE_SIZE) {
+      setFile(null)
+      setPreview(null)
+      setMapping(null)
+      setResult(null)
+      setError('Файл больше 50 МБ')
+      setFiles([
+        {
+          id: fileId(nextFile),
+          file: nextFile,
+          progress: 0,
+          status: 'error',
+          error: 'Файл больше 50 МБ',
+        },
+      ])
+      return
+    }
+
+    setFile(nextFile)
+    setResult(null)
+    setError('')
+    setPreview(null)
+    setMapping(null)
+    setFiles([{ id: fileId(nextFile), file: nextFile, progress: 12, status: 'uploading' }])
+    previewMutation.mutate(nextFile)
+  }
+
+  function startImport() {
+    setFiles((current) =>
+      current.map((item) => ({ ...item, progress: 12, status: 'uploading', error: undefined })),
+    )
+    uploadMutation.mutate()
   }
 
   return (
@@ -92,30 +184,14 @@ export function UploadPage() {
         </div>
       </div>
 
-      <Card>
-        <div
-          className={over ? 'dropzone over' : 'dropzone'}
-          onDragOver={(event) => {
-            event.preventDefault()
-            setOver(true)
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={onDrop}
-        >
-          <p>Перетащите CSV или XLSX либо выберите файл</p>
-          <input
-            ref={fileInputRef}
-            className="file-input"
-            type="file"
-            accept=".csv,.xlsx,.xls"
-            onChange={(event) => takeFile(event.target.files?.[0] ?? null)}
-          />
-          <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()}>
-            Выбрать файл
-          </Button>
-          <p className="hint">Выбран файл: {file?.name ?? 'нет'}</p>
-        </div>
-      </Card>
+      <FileUploadCard
+        files={files}
+        accept={ACCEPT}
+        hint="CSV и Excel XLSX, до 50 МБ."
+        disabled={previewMutation.isPending || uploadMutation.isPending}
+        onFilesChange={takeFiles}
+        onFileRemove={resetSelection}
+      />
 
       {previewMutation.isPending ? <p className="state">Читаем файл...</p> : null}
       {error ? <ErrorState text={error} /> : null}
@@ -180,7 +256,7 @@ export function UploadPage() {
           </TableWrap>
           <Button
             type="button"
-            onClick={() => uploadMutation.mutate()}
+            onClick={startImport}
             disabled={
               uploadMutation.isPending ||
               mapping.number < 0 ||
