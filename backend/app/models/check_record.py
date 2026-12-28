@@ -3,6 +3,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, Enum, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.app.enums.enums import SyncStatus, enum_values
 from backend.app.models.base import Base
 
 

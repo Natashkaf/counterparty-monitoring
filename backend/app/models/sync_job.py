@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from sqlalchemy import DateTime, Enum, Integer, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.app.enums.enums import SyncJobStatus
+from backend.app.enums.enums import SyncJobStatus, enum_values
 from backend.app.models.base import Base
 
 

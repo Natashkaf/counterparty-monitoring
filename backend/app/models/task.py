@@ -1,7 +1,7 @@
 from datetime import datetime, timezone, date
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Date, ForeignKey, String, func, true, DateTime
+from sqlalchemy import Boolean, Date, ForeignKey, String, func, DateTime, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.models.base import Base
@@ -22,7 +22,7 @@ class Task(Base):
     due_at: Mapped[date] = mapped_column(Date, nullable=False)
     related_path: Mapped[str] = mapped_column(String(500), nullable=False)
     done: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=true()
+        Boolean, nullable=False, default=False, server_default=false()
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
