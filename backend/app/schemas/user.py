@@ -2,13 +2,25 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, EmailStr
 from backend.app.enums.enums import Role
 
+class BaseUser(BaseModel):
+    model_config = ConfigDict(from_attributes=True, extra='ignore')
+
+
 # Пользователь для ответа в FastApi
-class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: int = Field(..., ge=1)
-    username: str = Field(..., max_length=30)
-    email: EmailStr = Field(..., max_length=120)
+class UserResponse(BaseUser):
+    id: int
+    full_name: str
+    email: EmailStr
     role: Role
-    is_active: bool
-    created_at: datetime
+    active: bool
+
+class UserCreate(BaseUser):
+    full_name: str = Field(..., min_length=2, max_length=255)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+class UserLogin(BaseUser):
+    email: EmailStr
+    password: str
+
 
