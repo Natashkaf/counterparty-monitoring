@@ -63,6 +63,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setDefaultUnreadOnly(defaultUnreadOnly) {
         setSettings((current) => ({ ...current, defaultUnreadOnly }))
       },
+      setAutoExpandSidebar(autoExpandSidebar) {
+        setSettings((current) => ({ ...current, autoExpandSidebar }))
+      },
     }),
     [settings],
   )

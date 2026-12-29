@@ -6,6 +6,7 @@ export interface AppSettings {
   theme: ThemeMode
   compactTables: boolean
   defaultUnreadOnly: boolean
+  autoExpandSidebar: boolean
 }
 
 export interface SettingsContextValue {
@@ -13,12 +14,14 @@ export interface SettingsContextValue {
   setTheme: (theme: ThemeMode) => void
   setCompactTables: (value: boolean) => void
   setDefaultUnreadOnly: (value: boolean) => void
+  setAutoExpandSidebar: (value: boolean) => void
 }
 
 export const defaultSettings: AppSettings = {
   theme: 'dark',
   compactTables: false,
   defaultUnreadOnly: false,
+  autoExpandSidebar: true,
 }
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null)

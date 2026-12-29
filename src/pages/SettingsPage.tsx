@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { ExpandableTabs } from '../components/ui/ExpandableTabs'
+import { PageHeader } from '../components/PageHeader'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useSettings } from '../settings/useSettings'
 import type { ThemeMode } from '../settings/settings-context'
@@ -48,19 +49,14 @@ function SettingSwitch({
 }
 
 export function SettingsPage() {
-  const { settings, setTheme, setCompactTables, setDefaultUnreadOnly } = useSettings()
+  const { settings, setTheme, setCompactTables, setDefaultUnreadOnly, setAutoExpandSidebar } = useSettings()
   const [confirmReset, setConfirmReset] = useState(false)
   const toast = useToast()
   const queryClient = useQueryClient()
 
   return (
     <section className="page">
-      <div className="page-head">
-        <div>
-          <h1>Настройки</h1>
-          <p>Тема, плотность таблиц и демонстрационные данные.</p>
-        </div>
-      </div>
+      <PageHeader description="Тема, плотность таблиц, боковая панель и демонстрационные данные." />
 
       <Card>
         <p className="setting-title">Тема</p>
@@ -85,6 +81,13 @@ export function SettingsPage() {
         label="Только непрочитанные"
         hint="При открытии ленты сразу показывать только непрочитанные изменения."
         onChange={setDefaultUnreadOnly}
+      />
+
+      <SettingSwitch
+        checked={settings.autoExpandSidebar}
+        label="Автоматическое раскрытие боковой панели"
+        hint="Если выключено, боковая панель открывается и закрывается кнопкой внутри боковой панели."
+        onChange={setAutoExpandSidebar}
       />
 
       <Card>

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { acknowledgeChange, getChanges } from '../api/client'
@@ -7,10 +7,13 @@ import { severityLabel } from '../api/labels'
 import type { ChangeFilters, Severity } from '../api/types'
 import { TableWrap } from '../components/TableWrap'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { PageHeader } from '../components/PageHeader'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { DateField } from '../components/ui/DateField'
 import { ExpandableTabs } from '../components/ui/ExpandableTabs'
+import { Pagination } from '../components/ui/Pagination'
+import { Select } from '../components/ui/Select'
 import { CheckCheck, List } from 'lucide-react'
 import { useToast } from '../notifications/toast-context'
 import { useSettings } from '../settings/useSettings'
@@ -27,10 +30,13 @@ export function ChangesPage() {
     from: '',
     to: '',
   })
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const changesQuery = useQuery({
     queryKey: ['changes', filters],
     queryFn: () => getChanges(filters),
+    placeholderData: keepPreviousData,
   })
 
   const ackMutation = useMutation({
@@ -50,18 +56,18 @@ export function ChangesPage() {
     if (!highlight) return list
     return [...list].sort((a, b) => Number(b.id === highlight) - Number(a.id === highlight))
   }, [changesQuery.data, highlight])
+  const pagedEvents = events.slice((page - 1) * pageSize, page * pageSize)
 
   return (
     <section className="page">
-      <div className="page-head">
-        <div>
-          <h1>Лента изменений</h1>
-          <p>Хронология сверки реквизитов. Сравнение выполняется по структурированным полям.</p>
-        </div>
-        <Link className="btn btn-secondary" to="/reports/liquidated">
-          Ликвидации за месяц
-        </Link>
-      </div>
+      <PageHeader
+        description="Хронология сверки реквизитов. Сравнение выполняется по структурированным полям."
+        actions={
+          <Link className="btn btn-secondary" to="/reports/liquidated">
+            Ликвидации за месяц
+          </Link>
+        }
+      />
 
       <div className="toolbar">
         <div className="field toolbar-tabs">
@@ -69,7 +75,10 @@ export function ChangesPage() {
           <ExpandableTabs
             ariaLabel="Фильтр прочтения"
             value={filters.unreadOnly ? 'unread' : 'all'}
-            onChange={(value) => setFilters((current) => ({ ...current, unreadOnly: value === 'unread' }))}
+            onChange={(value) => {
+              setFilters((current) => ({ ...current, unreadOnly: value === 'unread' }))
+              setPage(1)
+            }}
             tabs={[
               { id: 'all', label: 'Все', icon: List },
               { id: 'unread', label: 'Непрочитанные', icon: CheckCheck },
@@ -78,36 +87,43 @@ export function ChangesPage() {
         </div>
         <label className="field">
           Критичность
-          <select
+          <Select
             value={filters.severity}
-            onChange={(event) =>
+            onChange={(event) => {
               setFilters((current) => ({
                 ...current,
                 severity: event.target.value as Severity | 'all',
               }))
-            }
+              setPage(1)
+            }}
           >
             <option value="all">все</option>
             <option value="critical">критично</option>
             <option value="high">высокий</option>
             <option value="low">низкий</option>
-          </select>
+          </Select>
         </label>
         <DateField
           label="С"
           value={filters.from}
-          onChange={(from) => setFilters((current) => ({ ...current, from }))}
+          onChange={(from) => {
+            setFilters((current) => ({ ...current, from }))
+            setPage(1)
+          }}
         />
         <DateField
           label="По"
           value={filters.to}
-          onChange={(to) => setFilters((current) => ({ ...current, to }))}
+          onChange={(to) => {
+            setFilters((current) => ({ ...current, to }))
+            setPage(1)
+          }}
         />
       </div>
 
-      {changesQuery.isLoading ? <LoadingState /> : null}
+      {changesQuery.isPending ? <LoadingState /> : null}
       {changesQuery.isError ? <ErrorState text="Не удалось загрузить ленту изменений" /> : null}
-      {events.length === 0 && !changesQuery.isLoading ? (
+      {events.length === 0 && !changesQuery.isPending && !changesQuery.isPlaceholderData ? (
         <EmptyState text="По выбранным фильтрам изменений нет" />
       ) : null}
 
@@ -137,7 +153,7 @@ export function ChangesPage() {
               </tr>
             </thead>
             <tbody>
-              {events.map((event) => (
+              {pagedEvents.map((event) => (
                 <Fragment key={event.id}>
                   <tr
                     id={`event-${event.id}`}
@@ -202,6 +218,19 @@ export function ChangesPage() {
             </tbody>
           </table>
         </TableWrap>
+      ) : null}
+
+      {events.length > 0 ? (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={events.length}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size)
+            setPage(1)
+          }}
+        />
       ) : null}
     </section>
   )

@@ -13,37 +13,27 @@ import {
   X,
 } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { getNotifications, getUnreadCount, searchWorkspace } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import { cn } from '../lib/cn'
+import { useSettings } from '../settings/useSettings'
 import { Logo } from './Logo'
-
-const titles: Record<string, string> = {
-  '/': 'Дашборд',
-  '/changes': 'Лента изменений',
-  '/contracts': 'Договоры',
-  '/reports/liquidated': 'Ликвидации',
-  '/reports': 'Отчёты',
-  '/summaries': 'Отчёты',
-  '/notifications': 'Уведомления',
-  '/uploads': 'Загрузка',
-  '/account': 'Кабинет',
-  '/settings': 'Настройки',
-  '/admin': 'Админка',
-}
+import { SidebarToggle } from './SidebarToggle'
 
 const sidebarEase = { duration: 0.4, ease: [0.45, 0.05, 0.25, 1] as const }
 const labelEase = { duration: 0.26, ease: [0.4, 0, 0.2, 1] as const }
 const LEAVE_DELAY_MS = 90
 
 export function Layout() {
-  const { user } = useAuth()
+  const { user, avatar } = useAuth()
+  const { settings } = useSettings()
   const location = useLocation()
   const navigate = useNavigate()
   const [hovered, setHovered] = useState(false)
   const [layoutExpanded, setLayoutExpanded] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const leaveTimer = useRef<number | null>(null)
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches)
@@ -104,14 +94,10 @@ export function Layout() {
     return () => document.removeEventListener('mousedown', onPointer)
   }, [])
 
-  const title = useMemo(() => {
-    if (location.pathname.startsWith('/counterparties/')) return 'Контрагент'
-    return titles[location.pathname] ?? 'CONTRAGENT'
-  }, [location.pathname])
-
-  const expanded = isMobile ? mobileOpen : hovered
-  const showExpandedLayout = isMobile ? mobileOpen : layoutExpanded
-  const desktopWidth = hovered ? 300 : 60
+  const autoExpand = settings.autoExpandSidebar
+  const expanded = isMobile ? mobileOpen : autoExpand ? hovered : manualOpen
+  const showExpandedLayout = isMobile ? mobileOpen : autoExpand ? layoutExpanded : manualOpen
+  const desktopWidth = expanded ? 300 : 60
 
   function clearLeaveTimer() {
     if (leaveTimer.current != null) {
@@ -121,14 +107,14 @@ export function Layout() {
   }
 
   function handleSidebarEnter() {
-    if (isMobile) return
+    if (isMobile || !autoExpand) return
     clearLeaveTimer()
     setHovered(true)
     setLayoutExpanded(true)
   }
 
   function handleSidebarLeave() {
-    if (isMobile) return
+    if (isMobile || !autoExpand) return
     clearLeaveTimer()
     leaveTimer.current = window.setTimeout(() => {
       setHovered(false)
@@ -197,6 +183,7 @@ export function Layout() {
         />
       ) : null}
       <motion.aside
+        id="app-sidebar"
         className={cn(
           'sidebar',
           mobileOpen && 'open',
@@ -213,11 +200,11 @@ export function Layout() {
         onMouseEnter={handleSidebarEnter}
         onMouseLeave={handleSidebarLeave}
         onAnimationComplete={() => {
-          if (!isMobile && !hovered) setLayoutExpanded(false)
+          if (!isMobile && autoExpand && !hovered) setLayoutExpanded(false)
         }}
       >
         <div className="sidebar-head">
-          <Logo showWordmark={isMobile ? mobileOpen : showExpandedLayout} />
+          <Logo />
           {isMobile ? (
             <button
               type="button"
@@ -259,7 +246,9 @@ export function Layout() {
         </nav>
         <div className="sidebar-footer">
           <div className="sidebar-user">
-            <div className="avatar">{user?.fullName.slice(0, 1)}</div>
+            <div className="avatar">
+              {avatar ? <img src={avatar} alt="" /> : user?.fullName.slice(0, 1)}
+            </div>
             <motion.div
               className="sidebar-user-meta"
               animate={{ opacity: expanded ? 1 : 0, x: expanded ? 0 : -6 }}
@@ -269,20 +258,24 @@ export function Layout() {
               <div className="hint">{user?.role === 'admin' ? 'администратор' : 'сотрудник'}</div>
             </motion.div>
           </div>
+          {!isMobile && !autoExpand ? (
+            <SidebarToggle open={manualOpen} onToggle={() => setManualOpen((value) => !value)} />
+          ) : null}
         </div>
       </motion.aside>
 
       <div className="workspace">
         <header className="topbar">
-          <button
-            type="button"
-            className="icon-btn menu-btn"
-            aria-label="Открыть меню"
-            onClick={() => setMobileOpen(true)}
-          >
-            <Menu size={16} />
-          </button>
-          <p className="topbar-title">{title}</p>
+          {isMobile ? (
+            <button
+              type="button"
+              className="icon-btn menu-btn"
+              aria-label="Открыть меню"
+              onClick={() => setMobileOpen(true)}
+            >
+              <Menu size={16} />
+            </button>
+          ) : null}
           <div className="topbar-search">
             <label className="field">
               <span className="file-input">Поиск</span>
@@ -365,7 +358,7 @@ export function Layout() {
               aria-label="Профиль"
               onClick={() => navigate('/account')}
             >
-              <UserRound size={16} />
+              {avatar ? <img className="topbar-avatar" src={avatar} alt="" /> : <UserRound size={16} />}
             </button>
           </div>
         </header>

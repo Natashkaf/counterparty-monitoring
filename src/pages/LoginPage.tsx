@@ -1,8 +1,8 @@
+import { Lock, Mail } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
-import { LoginBackground } from '../components/LoginBackground'
-import { Logo } from '../components/Logo'
+import loginArt from '../assets/login-art.png'
 import { Button } from '../components/ui/Button'
 
 export function LoginPage() {
@@ -33,37 +33,35 @@ export function LoginPage() {
 
   return (
     <div className="login-page">
-      <LoginBackground />
-      <div className="login-bg-scrim" aria-hidden="true" />
-      <section className="login-hero">
-        <div className="login-hero-panel">
-          <div className="login-brand">
-            <Logo to="" size="xl" showWordmark={false} />
-            <p className="wordmark login-wordmark">CONTRAGENT</p>
-          </div>
-        </div>
-      </section>
       <section className="login-panel">
         <div className="login-card">
           <h1>Вход в систему</h1>
-          <p className="muted">Войдите, чтобы открыть договоры, ленту изменений и уведомления.</p>
+          <p className="login-card-lead">Договоры, изменения и уведомления.</p>
           <form onSubmit={onSubmit}>
-            <label className="field">
+            <label className="field login-field">
               Email
-              <input
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoComplete="username"
-              />
+              <span className="login-input">
+                <Mail size={16} aria-hidden="true" />
+                <input
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="username"
+                  placeholder="ivanov@demo.local"
+                />
+              </span>
             </label>
-            <label className="field">
+            <label className="field login-field">
               Пароль
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
-              />
+              <span className="login-input">
+                <Lock size={16} aria-hidden="true" />
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                  placeholder="••••"
+                />
+              </span>
             </label>
             {error ? <p className="state state-error">{error}</p> : null}
             <Button type="submit" disabled={pending}>
@@ -90,6 +88,11 @@ export function LoginPage() {
           </ul>
         </div>
       </section>
+      <div className="login-art">
+        <div className="login-art-frame">
+          <img src={loginArt} alt="" />
+        </div>
+      </div>
     </div>
   )
 }

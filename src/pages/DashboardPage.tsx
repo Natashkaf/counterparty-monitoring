@@ -5,6 +5,7 @@ import { formatDate, formatDateTime } from '../api/format'
 import { severityLabel } from '../api/labels'
 import { TableWrap } from '../components/TableWrap'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { PageHeader } from '../components/PageHeader'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -22,7 +23,7 @@ export function DashboardPage() {
     },
   })
 
-  if (dashboardQuery.isLoading) return <LoadingState />
+  if (dashboardQuery.isLoading) return <LoadingState variant="dashboard" />
   if (dashboardQuery.isError || !dashboardQuery.data) {
     return <ErrorState text="Не удалось загрузить дашборд" />
   }
@@ -31,15 +32,14 @@ export function DashboardPage() {
 
   return (
     <section className="page">
-      <div className="page-head">
-        <div>
-          <h1>Рабочая сводка</h1>
-          <p>Быстрая картина по договорам, изменениям и критичным событиям.</p>
-        </div>
-        <Link className="btn btn-primary" to="/reports/liquidated">
-          Ликвидации за месяц
-        </Link>
-      </div>
+      <PageHeader
+        description="Быстрая картина по договорам, изменениям и критичным событиям."
+        actions={
+          <Link className="btn btn-primary" to="/reports/liquidated">
+            Ликвидации за месяц
+          </Link>
+        }
+      />
 
       <div className="kpi-grid">
         <div className="kpi">

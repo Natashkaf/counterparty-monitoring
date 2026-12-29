@@ -7,8 +7,10 @@ import { syncStatusLabel } from '../api/labels'
 import type { ContractQuery, PagedResult, SyncStatus } from '../api/types'
 import { TableWrap } from '../components/TableWrap'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { PageHeader } from '../components/PageHeader'
 import { Badge } from '../components/ui/Badge'
 import { Pagination } from '../components/ui/Pagination'
+import { Select } from '../components/ui/Select'
 import { useAuth } from '../auth/useAuth'
 
 function statusTone(status: string) {
@@ -25,10 +27,11 @@ export function ContractsPage() {
   const [sortBy, setSortBy] = useState<NonNullable<ContractQuery['sortBy']>>('number')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const usersQuery = useQuery({ queryKey: ['users-directory'], queryFn: getUsersDirectory })
   const contractsQuery = useQuery({
-    queryKey: ['contracts', query, status, ownerUserId, sortBy, sortDir, page],
+    queryKey: ['contracts', query, status, ownerUserId, sortBy, sortDir, page, pageSize],
     queryFn: () =>
       getContracts({
         query,
@@ -37,7 +40,7 @@ export function ContractsPage() {
         sortBy,
         sortDir,
         page,
-        pageSize: 5,
+        pageSize,
       }) as Promise<PagedResult<import('../api/types').ContractRow>>,
   })
 
@@ -55,12 +58,7 @@ export function ContractsPage() {
 
   return (
     <section className="page">
-      <div className="page-head">
-        <div>
-          <h1>Мои договоры</h1>
-          <p>Поиск по компании, ИНН и номеру договора. Свежесть последней сверки видна в таблице.</p>
-        </div>
-      </div>
+      <PageHeader description="Поиск по компании, ИНН и номеру договора. Свежесть последней сверки видна в таблице." />
 
       <div className="toolbar">
         <label className="field">
@@ -76,7 +74,7 @@ export function ContractsPage() {
         </label>
         <label className="field">
           Статус сверки
-          <select
+          <Select
             value={status}
             onChange={(event) => {
               setStatus(event.target.value as SyncStatus | 'all')
@@ -88,11 +86,11 @@ export function ContractsPage() {
             <option value="changed">есть изменения</option>
             <option value="liquidated">ликвидировано</option>
             <option value="error">ошибка сверки</option>
-          </select>
+          </Select>
         </label>
         <label className="field">
           Ответственный
-          <select
+          <Select
             value={ownerUserId}
             onChange={(event) => {
               setOwnerUserId(event.target.value)
@@ -106,11 +104,11 @@ export function ContractsPage() {
                 {item.fullName}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="field">
           Сортировка
-          <select
+          <Select
             value={`${sortBy}:${sortDir}`}
             onChange={(event) => {
               const [nextSort, nextDir] = event.target.value.split(':') as [
@@ -127,7 +125,7 @@ export function ContractsPage() {
             <option value="name:asc">контрагент А-Я</option>
             <option value="lastSyncAt:desc">сначала свежие сверки</option>
             <option value="status:asc">статус</option>
-          </select>
+          </Select>
         </label>
       </div>
 
@@ -213,7 +211,16 @@ export function ContractsPage() {
               </tbody>
             </table>
           </TableWrap>
-          <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />
+          <Pagination
+            page={data.page}
+            pageSize={data.pageSize}
+            total={data.total}
+            onPage={setPage}
+            onPageSize={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+          />
         </>
       ) : null}
     </section>

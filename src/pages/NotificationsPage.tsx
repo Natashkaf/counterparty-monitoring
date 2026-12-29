@@ -6,9 +6,11 @@ import { formatDateTime } from '../api/format'
 import { severityLabel } from '../api/labels'
 import { TableWrap } from '../components/TableWrap'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { PageHeader } from '../components/PageHeader'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ExpandableTabs } from '../components/ui/ExpandableTabs'
+import { Pagination } from '../components/ui/Pagination'
 import { AlertTriangle, Bell, History } from 'lucide-react'
 import { useToast } from '../notifications/toast-context'
 
@@ -17,6 +19,8 @@ export function NotificationsPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const [tab, setTab] = useState<'unread' | 'critical' | 'history'>('unread')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const noticesQuery = useQuery({ queryKey: ['notifications'], queryFn: getNotifications })
 
   const readMutation = useMutation({
@@ -41,28 +45,31 @@ export function NotificationsPage() {
     if (tab === 'critical') return list.filter((item) => item.severity === 'critical')
     return list
   }, [noticesQuery.data, tab])
+  const pagedItems = items.slice((page - 1) * pageSize, page * pageSize)
 
   return (
     <section className="page">
-      <div className="page-head">
-        <div>
-          <h1>Центр уведомлений</h1>
-          <p>Непрочитанные события, критичные сигналы и история. Email-канал подготовлен, но пока выключен.</p>
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => readAllMutation.mutate()}
-          disabled={readAllMutation.isPending}
-        >
-          Прочитать все
-        </Button>
-      </div>
+      <PageHeader
+        description="Непрочитанные события, критичные сигналы и история. Email-канал подготовлен, но пока выключен."
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => readAllMutation.mutate()}
+            disabled={readAllMutation.isPending}
+          >
+            Прочитать все
+          </Button>
+        }
+      />
 
       <ExpandableTabs
         ariaLabel="Разделы уведомлений"
         value={tab}
-        onChange={setTab}
+        onChange={(value) => {
+          setTab(value)
+          setPage(1)
+        }}
         tabs={[
           { id: 'unread', label: 'Непрочитанные', icon: Bell },
           { id: 'critical', label: 'Критичные', icon: AlertTriangle },
@@ -105,7 +112,7 @@ export function NotificationsPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {pagedItems.map((item) => (
                 <tr key={item.id} className={item.read ? '' : 'unread'}>
                   <td>
                     <strong>{item.title}</strong>
@@ -133,12 +140,20 @@ export function NotificationsPage() {
                         <Link className="btn btn-secondary" to={`/counterparties/${item.counterpartyId}`}>
                           К контрагенту
                         </Link>
-                      ) : null}
+                      ) : (
+                        <span className="btn btn-secondary table-action-ghost" aria-hidden="true">
+                          К событию
+                        </span>
+                      )}
                       {!item.read ? (
                         <Button type="button" onClick={() => readMutation.mutate(item.id)}>
                           Прочитано
                         </Button>
-                      ) : null}
+                      ) : (
+                        <span className="btn btn-primary table-action-ghost" aria-hidden="true">
+                          Прочитано
+                        </span>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -146,6 +161,19 @@ export function NotificationsPage() {
             </tbody>
           </table>
         </TableWrap>
+      ) : null}
+
+      {items.length > 0 ? (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={items.length}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size)
+            setPage(1)
+          }}
+        />
       ) : null}
     </section>
   )

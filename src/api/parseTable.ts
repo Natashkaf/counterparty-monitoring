@@ -61,11 +61,25 @@ function findColumn(headers: string[], aliases: string[]): number {
 
 export function suggestMapping(headers: string[]): ColumnMapping {
   return {
-    number: findColumn(headers, ['number', 'номер', 'contract', 'договор', 'contract_number']),
+    number: findColumn(headers, [
+      'number',
+      'номер',
+      'номер_договора',
+      'contract',
+      'договор',
+      'contract_number',
+    ]),
     inn: findColumn(headers, ['inn', 'инн']),
-    ownerEmail: findColumn(headers, ['owner_email', 'owner', 'email', 'ответственный', 'сотрудник']),
+    ownerEmail: findColumn(headers, [
+      'owner_email',
+      'owner',
+      'email',
+      'email_ответственного',
+      'ответственный',
+      'сотрудник',
+    ]),
     name: findColumn(headers, ['name', 'название', 'наименование', 'company']),
-    title: findColumn(headers, ['title', 'предмет', 'contract_title']),
+    title: findColumn(headers, ['title', 'предмет', 'предмет_договора', 'contract_title']),
   }
 }
 

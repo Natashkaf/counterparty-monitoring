@@ -2,10 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { previewUpload, uploadContracts } from '../api/client'
 import type { ColumnMapping, UploadPreview, UploadResult } from '../api/types'
-import { ErrorState } from '../components/UiState'
+import { ErrorState, LoadingState } from '../components/UiState'
+import { PageHeader } from '../components/PageHeader'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { FileUploadCard, type UploadedFile } from '../components/ui/FileUploadCard'
+import { Select } from '../components/ui/Select'
 import { TableWrap } from '../components/TableWrap'
 import { useToast } from '../notifications/toast-context'
 
@@ -169,20 +171,19 @@ export function UploadPage() {
 
   return (
     <section className="page">
-      <div className="page-head">
-        <div>
-          <h1>Загрузка перечня договоров</h1>
-          <p>Поддерживаются CSV и Excel XLSX. После разбора проверьте сопоставление колонок.</p>
-        </div>
-        <div className="dialog-actions">
-          <a className="btn btn-secondary" href="/contracts-template.csv" download>
-            Шаблон CSV
-          </a>
-          <a className="btn btn-secondary" href="/contracts-template.xlsx" download>
-            Шаблон XLSX
-          </a>
-        </div>
-      </div>
+      <PageHeader
+        description="Поддерживаются CSV и Excel XLSX. После разбора проверьте сопоставление колонок."
+        actions={
+          <>
+            <a className="btn btn-secondary" href="/contracts-template.csv" download>
+              Шаблон CSV
+            </a>
+            <a className="btn btn-secondary" href="/contracts-template.xlsx" download>
+              Шаблон XLSX
+            </a>
+          </>
+        }
+      />
 
       <FileUploadCard
         files={files}
@@ -193,7 +194,7 @@ export function UploadPage() {
         onFileRemove={resetSelection}
       />
 
-      {previewMutation.isPending ? <p className="state">Читаем файл...</p> : null}
+      {previewMutation.isPending ? <LoadingState variant="card" /> : null}
       {error ? <ErrorState text={error} /> : null}
 
       {preview && mapping ? (
@@ -211,11 +212,11 @@ export function UploadPage() {
           ) : (
             <p>Обязательные колонки найдены, при необходимости поправьте сопоставление.</p>
           )}
-          <div className="toolbar">
+          <div className="mapping-grid">
             {mappingFields.map((field) => (
               <label key={field.key} className="field">
                 {field.label}
-                <select
+                <Select
                   value={mapping[field.key]}
                   onChange={(event) =>
                     setMapping((current) =>
@@ -229,11 +230,11 @@ export function UploadPage() {
                       {header || `Колонка ${index + 1}`}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ))}
           </div>
-          <h3>Предпросмотр</h3>
+          <h3 className="preview-title">Предпросмотр</h3>
           <TableWrap>
             <table className="table-auto">
               <thead>

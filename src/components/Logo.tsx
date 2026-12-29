@@ -23,7 +23,7 @@ export function Logo({
       />
       {showWordmark ? (
         <span className="brand-copy">
-          <span className="wordmark">CONTRAGENT</span>
+          <span className="wordmark">Contragent</span>
         </span>
       ) : null}
     </>
@@ -41,7 +41,7 @@ export function Logo({
   }
 
   return (
-    <Link className={className} to={to} aria-label="CONTRAGENT">
+    <Link className={className} to={to} aria-label="Contragent">
       {content}
     </Link>
   )
