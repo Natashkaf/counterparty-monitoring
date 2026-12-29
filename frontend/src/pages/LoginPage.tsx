@@ -2,7 +2,7 @@ import { Lock, Mail } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
-import loginArt from '../assets/login-art.png'
+import loginArt from '../assets/login-art.gif'
 import { Button } from '../components/ui/Button'
 
 export function LoginPage() {

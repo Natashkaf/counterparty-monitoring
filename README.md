@@ -8,7 +8,10 @@ B2B-клиент мониторинга изменений реквизитов 
 
 ## Запуск
 
+Фронтенд лежит в папке `frontend`.
+
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
@@ -26,6 +29,7 @@ npm run dev
 ## Проверки
 
 ```bash
+cd frontend
 npm run lint
 npm test
 npm run build
