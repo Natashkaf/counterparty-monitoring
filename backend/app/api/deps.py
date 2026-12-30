@@ -1,10 +1,11 @@
+from typing import Callable
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
 from backend.app.core.database import get_db
 from backend.app.core.security import decode_access_token
+from backend.app.enums.enums import Role
 from backend.app.models.user import User
 
 
@@ -42,3 +43,15 @@ def get_current_user(
         )
 
     return user
+
+
+def required_role(*roles: Role) -> Callable:
+    def check_role(user: User = Depends(get_current_user)) -> User:
+        if user.role not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to perform this action"
+            )
+
+        return user
+    return check_role

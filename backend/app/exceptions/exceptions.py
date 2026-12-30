@@ -6,3 +6,9 @@ class InvalidCredentials(Exception):
 
 class UserInactive(Exception):
     """Неактивный пользователь"""
+
+class UserNotFound(Exception):
+    """Пользователь не найден"""
+
+class NotEnoughAdmins(Exception):
+    """Админов меньше или равно 1"""

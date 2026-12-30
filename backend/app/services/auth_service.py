@@ -1,8 +1,4 @@
-from typing import Any
-
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.functions import current_user
-
 from backend.app.core.security import hash_password, verify_password, create_access_token
 from backend.app.exceptions.exceptions import UserAlreadyExists, UserInactive, InvalidCredentials
 from backend.app.repository.auth_repository import AuthRepository

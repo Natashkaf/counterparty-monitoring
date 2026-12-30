@@ -1,8 +1,6 @@
-from fastapi import APIRouter, HTTPException, Body
+from fastapi import APIRouter, HTTPException
 from fastapi import Depends
 from fastapi import status
-from sqlalchemy.sql.annotation import Annotated
-
 from backend.app.api.deps import get_current_user
 from backend.app.exceptions.exceptions import UserAlreadyExists, InvalidCredentials, UserInactive
 from backend.app.models import User
@@ -11,7 +9,7 @@ from backend.app.schemas.user import UserCreate, UserResponse, UserLogin
 from backend.app.services.auth_service import AuthService
 from backend.dependencies.dependencies import get_auth_service
 
-auth_router = APIRouter(prefix="/auth")
+auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
 @auth_router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register_user(
@@ -40,4 +38,7 @@ def get_me(
     current_user: User = Depends(get_current_user),
 ):
     return current_user
+
+
+
 

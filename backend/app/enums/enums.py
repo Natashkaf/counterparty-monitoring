@@ -12,11 +12,11 @@ class EntityType(str, enum.Enum):
 
 
 class CounterpartyStatus(str, enum.Enum):
-    ACTIVE = "Действующее"
-    IN_LIQUIDATION = "В стадии ликвидации"
-    LIQUIDATED = "Ликвидировано"
-    BANKRUPTCY = "Банкротство"
-    CEASED = "Прекратило деятельность"
+    ACTIVE = "Active"
+    IN_LIQUIDATION = "In Liquidation"
+    LIQUIDATED = "Liquidated"
+    BANKRUPTCY = "Bankrupt"
+    CEASED = "Ceased Operations"
 
 
 class SyncStatus(str, enum.Enum):

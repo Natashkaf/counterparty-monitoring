@@ -23,4 +23,10 @@ class UserLogin(BaseUser):
     email: EmailStr
     password: str
 
+class UserRoleUpdate(BaseModel):
+    role: Role
+
+class UserActiveUpdate(BaseModel):
+    active: bool
+
 
