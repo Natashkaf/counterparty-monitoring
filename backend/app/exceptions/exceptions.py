@@ -12,3 +12,10 @@ class UserNotFound(Exception):
 
 class NotEnoughAdmins(Exception):
     """Админов меньше или равно 1"""
+
+class CounterpartyAlreadyExists(Exception):
+    """Контрагент с такими реквизитами уже существует"""
+
+
+class CounterpartyNotFound(Exception):
+    """Контрагент не найден"""

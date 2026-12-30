@@ -10,3 +10,6 @@ def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
 
 def get_admin_service(db: Session = Depends(get_db)) -> AdminService:
     return AdminService(db)
+
+def get_counterparty_service(db: Session = Depends(get_db)) -> CounterpartyService:
+    return CounterpartyService(db)

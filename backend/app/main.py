@@ -1,6 +1,10 @@
 from fastapi import FastAPI
 from backend.app.api.auth import auth_router
+from backend.app.api.counterparties import counterparty_router
+from backend.app.api.users import user_router
 
 app = FastAPI()
 
 app.include_router(auth_router)
+app.include_router(user_router)
+app.include_router(counterparty_router)
