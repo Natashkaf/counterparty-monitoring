@@ -12,7 +12,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { getNotifications, getUnreadCount, searchWorkspace } from '../api/client'
@@ -27,6 +27,9 @@ const labelEase = { duration: 0.26, ease: [0.4, 0, 0.2, 1] as const }
 const LEAVE_DELAY_MS = 90
 
 export function Layout() {
+  const reduceMotion = useReducedMotion()
+  const currentLabelEase = reduceMotion ? { duration: 0 } : labelEase
+  const currentSidebarEase = reduceMotion ? { duration: 0 } : sidebarEase
   const { user, avatar } = useAuth()
   const { settings } = useSettings()
   const location = useLocation()
@@ -130,7 +133,7 @@ export function Layout() {
     { to: '/reports', label: 'Отчёты', icon: ClipboardList, end: true },
     { to: '/notifications', label: 'Уведомления', icon: Bell },
     { to: '/uploads', label: 'Загрузка', icon: FileUp },
-    ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Админка', icon: Shield }] : []),
+    ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Администрирование', icon: Shield }] : []),
   ]
 
   const accountLinks = [
@@ -156,7 +159,7 @@ export function Layout() {
               opacity: expanded ? 1 : 0,
               x: expanded ? 0 : -6,
             }}
-            transition={labelEase}
+            transition={currentLabelEase}
           >
             <span className="nav-label-text">{link.label}</span>
           </motion.span>
@@ -196,7 +199,7 @@ export function Layout() {
             ? { x: mobileOpen ? 0 : '-105%', width: '100%' }
             : { x: 0, width: desktopWidth }
         }
-        transition={sidebarEase}
+        transition={currentSidebarEase}
         onMouseEnter={handleSidebarEnter}
         onMouseLeave={handleSidebarLeave}
         onAnimationComplete={() => {
@@ -225,7 +228,7 @@ export function Layout() {
               marginTop: showExpandedLayout ? 10 : 0,
               marginBottom: showExpandedLayout ? 4 : 0,
             }}
-            transition={labelEase}
+            transition={currentLabelEase}
           >
             Рабочее пространство
           </motion.p>
@@ -238,7 +241,7 @@ export function Layout() {
               marginTop: showExpandedLayout ? 10 : 0,
               marginBottom: showExpandedLayout ? 4 : 0,
             }}
-            transition={labelEase}
+            transition={currentLabelEase}
           >
             Аккаунт
           </motion.p>
@@ -252,7 +255,7 @@ export function Layout() {
             <motion.div
               className="sidebar-user-meta"
               animate={{ opacity: expanded ? 1 : 0, x: expanded ? 0 : -6 }}
-              transition={labelEase}
+              transition={currentLabelEase}
             >
               <strong>{user?.fullName}</strong>
               <div className="hint">{user?.role === 'admin' ? 'администратор' : 'сотрудник'}</div>

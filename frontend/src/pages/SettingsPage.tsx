@@ -72,7 +72,7 @@ export function SettingsPage() {
       <SettingSwitch
         checked={settings.compactTables}
         label="Компактные таблицы"
-        hint="Уменьшает отступы в таблицах договоров, отчётов и админки."
+        hint="Уменьшает отступы в таблицах договоров, отчётов и администрирования."
         onChange={setCompactTables}
       />
 

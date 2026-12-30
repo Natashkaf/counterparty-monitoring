@@ -1,5 +1,5 @@
 import { CheckCircle2, Trash2, UploadCloud, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { cn } from '../../lib/cn'
 import { Button } from './Button'
@@ -65,6 +65,7 @@ export function FileUploadCard({
   hint = 'CSV и Excel XLSX, до 50 МБ.',
   disabled = false,
 }: FileUploadCardProps) {
+  const reduceMotion = useReducedMotion()
   const [isDragging, setIsDragging] = useState(false)
   const dragDepth = useRef(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -116,9 +117,9 @@ export function FileUploadCard({
   return (
     <motion.div
       variants={cardMotion}
-      initial="hidden"
+      initial={reduceMotion ? false : 'hidden'}
       animate="visible"
-      transition={{ duration: 0.3 }}
+      transition={{ duration: reduceMotion ? 0 : 0.3 }}
       className={cn('file-upload-card', className)}
     >
       <div className="file-upload-body">
@@ -181,10 +182,11 @@ export function FileUploadCard({
                 <motion.li
                   key={item.id}
                   variants={fileItemMotion}
-                  initial="hidden"
+                  initial={reduceMotion ? false : 'hidden'}
                   animate="visible"
                   exit="hidden"
-                  layout
+                  layout={!reduceMotion}
+                  transition={reduceMotion ? { duration: 0 } : undefined}
                 >
                   <div className="file-upload-item">
                     <div className="file-upload-ext">{fileBadge(item.file)}</div>

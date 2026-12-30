@@ -170,7 +170,7 @@ export function UploadPage() {
   }
 
   return (
-    <section className="page">
+    <section className="page" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader
         description="Поддерживаются CSV и Excel XLSX. После разбора проверьте сопоставление колонок."
         actions={
@@ -255,18 +255,20 @@ export function UploadPage() {
               </tbody>
             </table>
           </TableWrap>
-          <Button
-            type="button"
-            onClick={startImport}
-            disabled={
-              uploadMutation.isPending ||
-              mapping.number < 0 ||
-              mapping.inn < 0 ||
-              mapping.ownerEmail < 0
-            }
-          >
-            {uploadMutation.isPending ? 'Загружаем...' : 'Импортировать'}
-          </Button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+            <Button
+              type="button"
+              onClick={startImport}
+              disabled={
+                uploadMutation.isPending ||
+                mapping.number < 0 ||
+                mapping.inn < 0 ||
+                mapping.ownerEmail < 0
+              }
+            >
+              {uploadMutation.isPending ? 'Загружаем...' : 'Импортировать'}
+            </Button>
+          </div>
         </Card>
       ) : null}
 

@@ -7,6 +7,7 @@ import { AuthProvider } from './auth/AuthContext'
 import { ToastProvider } from './notifications/ToastContext'
 import { SettingsProvider } from './settings/SettingsContext'
 import './index.css'
+import './pages/pages-polish.css'
 
 const queryClient = new QueryClient()
 

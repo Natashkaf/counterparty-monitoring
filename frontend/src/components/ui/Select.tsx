@@ -199,6 +199,7 @@ export function Select({
               ref={menuRef}
               id={listId}
               className="select-menu"
+              data-placement={menuStyle.bottom !== undefined ? 'top' : 'bottom'}
               role="listbox"
               aria-label={ariaLabel}
               style={menuStyle}

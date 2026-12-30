@@ -1,6 +1,7 @@
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 
 export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const reduceMotion = useReducedMotion()
   return (
     <motion.button
       type="button"
@@ -9,9 +10,9 @@ export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () 
       aria-label={open ? 'Закрыть боковую панель' : 'Открыть боковую панель'}
       aria-controls="app-sidebar"
       aria-expanded={open}
-      whileTap={{ scale: 0.92 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.92 }}
       animate={{ rotate: open ? 90 : 0 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+      transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 24 }}
     >
       {open ? (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">

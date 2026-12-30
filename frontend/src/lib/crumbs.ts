@@ -23,7 +23,7 @@ export function crumbsForPath(pathname: string, currentLabel?: string): Crumb[] 
     '/uploads': 'Загрузка',
     '/account': 'Кабинет',
     '/settings': 'Настройки',
-    '/admin': 'Админка',
+    '/admin': 'Администрирование',
   }
 
   const current = labels[pathname] ?? 'Раздел'

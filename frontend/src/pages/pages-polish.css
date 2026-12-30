@@ -1,0 +1,101 @@
+/* Page-level layout fixes for widgets, grids and tables.
+   Loaded after index.css from main.tsx. Uses existing tokens only. */
+
+/* A grid item defaults to min-width: auto, so a wide table inside a card
+   stretches the whole .page track and the right side gets clipped on
+   narrow screens (dashboard, counterparty card, reports, liquidated, admin).
+   Letting the track shrink keeps wide tables scrolling inside .table-wrap. */
+.page {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.page > *,
+.page .grid-2 > *,
+.page .card,
+.page .kpi {
+  min-width: 0;
+}
+
+/* Header actions wrap instead of pushing past the edge on small screens. */
+.page-head-actions {
+  max-width: 100%;
+}
+
+.page-head-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+/* Single summary tile on the liquidated report: same width as a dashboard KPI
+   instead of a full-width strip. */
+.page > .kpi {
+  width: min(100%, 260px);
+}
+
+/* Dashboard: long task titles keep a gap before the "Готово" button. */
+.page .stack .row-between {
+  gap: 12px;
+}
+
+.page .stack .row-between > div {
+  min-width: 0;
+}
+
+.page .stack .row-between > .btn {
+  flex-shrink: 0;
+}
+
+/* Card section headings sit a touch closer to the content rhythm. */
+.page .card > .row-between {
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.page .card > .row-between h2 {
+  margin-bottom: 6px;
+}
+
+/* Sticky action columns overlap neighbouring cells whenever the table is wider
+   than its wrapper. Measured overlap ranges: changes up to ~820px viewport,
+   liquidated up to ~960px, admin errors up to ~768px. Below those widths the
+   action column scrolls with the table, so the data stays readable. */
+@media (max-width: 860px) {
+  .changes-table td:last-child,
+  .changes-table th:last-child {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+/* Notifications: on phones the sticky actions sit beside the event text and
+   stay reachable, so they remain sticky at 640px and below. Between 641px and
+   860px the sticky action column covered the status column, so there it
+   scrolls with the rest of the table. */
+@media (min-width: 641px) and (max-width: 860px) {
+  .notice-table td:last-child,
+  .notice-table th:last-child {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .liquidated-table td:last-child,
+  .liquidated-table th:last-child,
+  .errors-table td:last-child,
+  .errors-table th:last-child {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-head-actions {
+    width: 100%;
+  }
+
+  .page-head-actions .btn {
+    width: 100%;
+  }
+}

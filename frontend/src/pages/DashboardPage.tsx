@@ -9,6 +9,7 @@ import { PageHeader } from '../components/PageHeader'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { HoverParticles } from '../components/ui/HoverParticles'
 import { useToast } from '../notifications/toast-context'
 
 export function DashboardPage() {
@@ -41,7 +42,7 @@ export function DashboardPage() {
         }
       />
 
-      <div className="kpi-grid">
+      <HoverParticles className="kpi-grid" targetSelector=".kpi">
         <div className="kpi">
           <span>Договоры</span>
           <strong>{data.contractsTotal}</strong>
@@ -62,7 +63,7 @@ export function DashboardPage() {
           <span>Ликвидации за месяц</span>
           <strong>{data.liquidatedThisMonth}</strong>
         </div>
-      </div>
+      </HoverParticles>
 
       <Card>
         <div className="row-between">
