@@ -3,6 +3,9 @@ from sqlalchemy.orm import Session
 from backend.app.core.database import get_db
 from backend.app.services.admin_service import AdminService
 from backend.app.services.auth_service import AuthService
+from backend.app.services.contract_service import ContractService
+from backend.app.services.counterparty_service import CounterpartyService
+from backend.app.services.event_service import EventService
 
 
 def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
@@ -13,3 +16,9 @@ def get_admin_service(db: Session = Depends(get_db)) -> AdminService:
 
 def get_counterparty_service(db: Session = Depends(get_db)) -> CounterpartyService:
     return CounterpartyService(db)
+
+def get_contract_service(db: Session = Depends(get_db)) -> ContractService:
+    return ContractService(db)
+
+def get_event_service(db: Session = Depends(get_db)) -> EventService:
+    return EventService(db)

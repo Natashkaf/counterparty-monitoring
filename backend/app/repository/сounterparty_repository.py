@@ -1,5 +1,8 @@
-from sqlalchemy import select
+from sqlalchemy import delete, exists, select
 from backend.app.models import Counterparty
+from backend.app.models.check_record import CheckRecord
+from backend.app.models.contract import Contract
+from backend.app.models.event import Event
 from backend.app.repository.base_repository import BaseRepository
 
 
@@ -32,3 +35,21 @@ class CounterpartyRepository(BaseRepository):
         counterparty = Counterparty(**data)
         self.db.add(counterparty)
         return counterparty
+
+    def has_contracts(self, counterparty_id: int) -> bool:
+        statement = select(
+            exists().where(Contract.counterparty_id == counterparty_id)
+        )
+        return bool(self.db.scalar(statement))
+
+    def has_other_restricting_records(self, counterparty_id: int) -> bool:
+        statement = select(
+            exists().where(Event.counterparty_id == counterparty_id)
+            | exists().where(CheckRecord.counterparty_id == counterparty_id)
+        )
+        return bool(self.db.scalar(statement))
+
+    def delete(self, counterparty_id: int) -> None:
+        self.db.execute(
+            delete(Counterparty).where(Counterparty.id == counterparty_id)
+        )

@@ -1,6 +1,12 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from backend.app.exceptions.exceptions import CounterpartyAlreadyExists, CounterpartyNotFound
+
+from backend.app.exceptions.exceptions import (
+    CounterpartyAlreadyExists,
+    CounterpartyHasContracts,
+    CounterpartyHasRelatedRecords,
+    CounterpartyNotFound,
+)
 from backend.app.repository.сounterparty_repository import CounterpartyRepository
 from backend.app.schemas.counterparty import CounterpartyCreate, CounterpartyResponse
 
@@ -45,3 +51,30 @@ class CounterpartyService:
         if counterparty is None:
             raise CounterpartyNotFound("Counterparty not found")
         return CounterpartyResponse.model_validate(counterparty)
+
+    def delete(self, counterparty_id: int) -> None:
+        counterparty = self.counterparty_repository.get_by_id(counterparty_id)
+        if counterparty is None:
+            raise CounterpartyNotFound("Counterparty not found")
+
+        if self.counterparty_repository.has_contracts(counterparty_id):
+            raise CounterpartyHasContracts(
+                "Cannot delete a counterparty that has contracts"
+            )
+
+        if self.counterparty_repository.has_other_restricting_records(counterparty_id):
+            raise CounterpartyHasRelatedRecords(
+                "Cannot delete a counterparty referenced by history records"
+            )
+
+        try:
+            self.counterparty_repository.delete(counterparty_id)
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise CounterpartyHasRelatedRecords(
+                "Cannot delete a counterparty because related records exist"
+            ) from exc
+        except Exception:
+            self.db.rollback()
+            raise
