@@ -1,5 +1,4 @@
 import { compareRequisites, explainDiff, severityForDiff } from './compare'
-import { requestAdvice, requestExplain, requestSummary } from './llm'
 import { CURRENT_MONTH, isLiquidatedStatus } from './labels'
 import { mappingIssues, parseSpreadsheet, previewSpreadsheet } from './parseTable'
 import {
@@ -79,25 +78,18 @@ function visibleNotifications(store: Store, user: User): AppNotification[] {
   return store.notifications.filter((item) => item.userId === user.id)
 }
 
-async function buildSummary(
-  period: 'daily' | 'weekly',
-  events: ChangeRow[],
-  user: User,
-): Promise<Summary> {
+function buildSummary(period: 'daily' | 'weekly', events: ChangeRow[], user: User): Summary {
   const critical = events.filter((event) => event.severity === 'critical')
   const unread = events.filter((event) => !event.acknowledged)
   const horizon = period === 'daily' ? 'день' : 'неделю'
-  const scopeLabel = user.role === 'admin' ? 'всем договорам' : 'вашим договорам'
   const top = critical[0] ?? unread[0] ?? events[0]
   const focus = top
     ? ` В первую очередь: ${top.counterpartyName}, ${top.fieldLabel}, договор ${top.contractNumber}.`
     : ' Новых отклонений нет.'
-  const fallback = `За ${horizon} по ${scopeLabel}: событий ${events.length}, непрочитанных ${unread.length}, критичных ${critical.length}.${focus}`
-  const summaryText = (await requestSummary(period, events, scopeLabel)) ?? fallback
   return {
     period,
     generatedAt: new Date().toISOString(),
-    summaryText,
+    summaryText: `За ${horizon} по ${user.role === 'admin' ? 'всем договорам' : 'вашим договорам'}: событий ${events.length}, непрочитанных ${unread.length}, критичных ${critical.length}.${focus} Факт изменений определён сравнением реквизитов, текст сводки сформирован отдельно.`,
     eventIds: events.map((event) => event.id),
   }
 }
@@ -280,7 +272,7 @@ export async function getSummary(period: 'daily' | 'weekly'): Promise<Summary> {
   await delay()
   const store = readStore()
   const user = currentUser()
-  return await buildSummary(period, changeRows(store, user), user)
+  return buildSummary(period, changeRows(store, user), user)
 }
 
 export async function getDashboard(): Promise<DashboardData> {
@@ -302,7 +294,7 @@ export async function getDashboard(): Promise<DashboardData> {
     unreadTotal: visibleNotifications(store, user).filter((item) => !item.read).length,
     latestEvents: events.slice(0, 5),
     tasks: store.tasks.filter((item) => item.userId === user.id && !item.done),
-    summary: await buildSummary('daily', events, user),
+    summary: buildSummary('daily', events, user),
   }
 }
 
@@ -577,16 +569,7 @@ export async function runSync(): Promise<SyncJob> {
     const relatedContracts = store.contracts.filter((item) => item.counterpartyId === counterparty.id)
     for (const diff of diffs) {
       const severity = severityForDiff(diff)
-      const remote = await requestExplain({
-        field: diff.field,
-        fieldLabel: diff.fieldLabel,
-        oldValue: diff.oldValue,
-        newValue: diff.newValue,
-        counterpartyName: counterparty.name,
-        contractNumber: relatedContracts[0]?.number,
-        statusDate: diff.field === 'status' ? official.statusDate : undefined,
-      })
-      const explanation = remote ?? explainDiff(counterparty.name, diff)
+      const explanation = explainDiff(counterparty.name, diff)
       for (const contract of relatedContracts) {
         const eventId = `ch-${Date.now()}-${contract.id}-${diff.field}`
         store.changes.unshift({
@@ -631,12 +614,7 @@ export async function runSync(): Promise<SyncJob> {
 
     counterparty.syncStatus = isLiquidatedStatus(counterparty.status) ? 'liquidated' : 'changed'
     if (counterparty.syncStatus === 'liquidated') {
-      counterparty.llmHint =
-        (await requestAdvice({
-          status: counterparty.status,
-          counterpartyName: counterparty.name,
-          contractNumber: relatedContracts[0]?.number,
-        })) ?? 'Остановите новые оплаты, сверьте акты и передайте договор юристу.'
+      counterparty.llmHint = 'Остановите новые оплаты, сверьте акты и передайте договор юристу.'
     }
     store.checks.unshift({
       id: `chk-${Date.now()}-${counterparty.id}`,
