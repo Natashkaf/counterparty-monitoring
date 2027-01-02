@@ -56,3 +56,13 @@ class EventNotFound(Exception):
 
 class EventForbidden(Exception):
     """Нет доступа к событию"""
+
+
+class NotificationNotFound(Exception):
+    """Уведомление не найдено"""
+
+class TaskIsNotFound(Exception):
+    """Задача не найдена"""
+
+class TaskIsAlreadyDone(Exception):
+    """Задача уже сделана"""
