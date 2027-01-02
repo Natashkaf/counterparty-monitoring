@@ -69,3 +69,6 @@ class TaskIsAlreadyDone(Exception):
 
 class CheckRecordNotFound(Exception):
     """Запись проверки не найдена или недоступна пользователю."""
+
+class SyncJobNotFound(Exception):
+    """Запуск синхронизации не найден."""

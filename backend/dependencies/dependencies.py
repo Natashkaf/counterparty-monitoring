@@ -8,6 +8,7 @@ from backend.app.services.contract_service import ContractService
 from backend.app.services.counterparty_service import CounterpartyService
 from backend.app.services.event_service import EventService
 from backend.app.services.notification_service import NotificationService
+from backend.app.services.sync_job_service import SyncJobService
 from backend.app.services.task_service import TaskService
 
 
@@ -34,3 +35,6 @@ def get_task_service(db: Session = Depends(get_db)) -> TaskService:
 
 def get_check_record_service(db: Session = Depends(get_db)) -> CheckRecordService:
     return CheckRecordService(db)
+
+def get_sync_job_service(db: Session = Depends(get_db)) -> SyncJobService:
+    return SyncJobService(db)
