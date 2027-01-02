@@ -61,7 +61,20 @@ export function explainDiff(
   counterpartyName: string,
   diff: RequisiteDiff,
 ): { llmText: string; llmHint: string | null } {
-  const llmText = `Сверка реквизитов зафиксировала изменение поля «${diff.fieldLabel}» у ${counterpartyName}: было «${diff.oldValue}», стало «${diff.newValue}». Факт изменения определён сравнением структурированных данных, пояснение сформировано отдельно.`
+  const name = counterpartyName
+  const oldValue = diff.oldValue
+  const newValue = diff.newValue
+  let llmText = `У ${name} изменилось поле «${diff.fieldLabel}»: было «${oldValue}», стало «${newValue}».`
+  if (diff.field === 'director') {
+    llmText = `Руководитель ${name} сменился с «${oldValue}» на «${newValue}».`
+  } else if (diff.field === 'legal_address') {
+    llmText = `Юридический адрес ${name} сменился с «${oldValue}» на «${newValue}».`
+  } else if (diff.field === 'name' || diff.field === 'shortName') {
+    llmText = `Наименование сменилось с «${oldValue}» на «${newValue}».`
+  } else if (diff.field === 'status') {
+    llmText = `Статус ${name} сменился с «${oldValue}» на «${newValue}».`
+  }
+
   let llmHint: string | null = null
   if (diff.field === 'status' && isLiquidatedStatus(diff.newValue as Counterparty['status'])) {
     llmHint = 'Остановите новые оплаты, сверьте акты и передайте договор юристу.'
