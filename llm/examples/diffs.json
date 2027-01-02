@@ -1,0 +1,42 @@
+[
+  {
+    "id": "director-change",
+    "input": {
+      "field": "director",
+      "field_label": "руководитель",
+      "old_value": "Греф Г. О.",
+      "new_value": "Греф Герман Оскарович",
+      "counterparty_name": "ПАО Сбербанк",
+      "contract_number": "Д-1001"
+    },
+    "expected_severity": "high",
+    "must_contain": ["Греф Г. О.", "Греф Герман Оскарович"]
+  },
+  {
+    "id": "liquidation",
+    "input": {
+      "field": "status",
+      "field_label": "статус",
+      "old_value": "Действующее",
+      "new_value": "Ликвидировано",
+      "counterparty_name": "ООО Ромашка-Трейд",
+      "contract_number": "Д-1004",
+      "status_date": "2026-12-12"
+    },
+    "expected_severity": "critical",
+    "must_contain": ["Действующее", "Ликвидировано"]
+  },
+  {
+    "id": "name-cosmetics",
+    "input": {
+      "field": "name",
+      "field_label": "наименование",
+      "old_value": "ООО Ромашка",
+      "new_value": "ООО «Ромашка»",
+      "counterparty_name": "ООО Ромашка",
+      "contract_number": "Д-1005"
+    },
+    "expected_severity": "low",
+    "must_contain": ["ООО Ромашка", "ООО «Ромашка»"]
+  }
+]
