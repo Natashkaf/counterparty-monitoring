@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.database import get_db
 from backend.app.services.admin_service import AdminService
 from backend.app.services.auth_service import AuthService
+from backend.app.services.check_record_service import CheckRecordService
 from backend.app.services.contract_service import ContractService
 from backend.app.services.counterparty_service import CounterpartyService
 from backend.app.services.event_service import EventService
@@ -30,3 +31,6 @@ def get_notification_service(db: Session = Depends(get_db)) -> NotificationServi
 
 def get_task_service(db: Session = Depends(get_db)) -> TaskService:
     return TaskService(db)
+
+def get_check_record_service(db: Session = Depends(get_db)) -> CheckRecordService:
+    return CheckRecordService(db)

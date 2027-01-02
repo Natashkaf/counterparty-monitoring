@@ -66,3 +66,6 @@ class TaskIsNotFound(Exception):
 
 class TaskIsAlreadyDone(Exception):
     """Задача уже сделана"""
+
+class CheckRecordNotFound(Exception):
+    """Запись проверки не найдена или недоступна пользователю."""
